@@ -1,4 +1,4 @@
-t# Gesture PC
+# Gesture PC
 
 <p align="center">
   <strong>Offline, Context-Aware Gesture Automation for Windows</strong><br>
@@ -108,12 +108,29 @@ Gesture PC enforces a strict unidirectional pipeline separated by an `ExecutionG
 - [x] `LiveMonitorTab` featuring real-time camera preview and 21-point hand skeleton overlay.
 - [x] Always-on-top floating `LiveOverlay` with immediate Stop button.
 
+### Milestone 3: Static Gesture Vertical Slice (Complete)
+- [x] Hand selection and laterality resolution in `HandSelector` for `RIGHT`, `LEFT`, and `EITHER` hands.
+- [x] Aspect-ratio correction and palm-unit normalization ($\|\text{MCP}_9 - \text{Wrist}_0\|$) yielding 60-dimensional pose representations (`gestures/normalizer.py`, `gestures/feature_extractor.py`).
+- [x] Nearest-neighbor static template matcher utilizing Mean Landmark Deviation (MLD) with margin-ratio uniqueness test ($0.80$).
+- [x] Dynamic threshold calibration ($1.5\times p95$) and registration collision checks preventing overlapping poses (`gestures/calibration.py`).
+- [x] State machine trigger validation: stability hold ($400\text{ ms}$), tracking gap tolerance ($120\text{ ms}$), per-gesture cooldown ($1500\text{ ms}$), and rearm release requirement ($300\text{ ms}$) in `gestures/trigger_validator.py`.
+- [x] Pure recognition engine in `gestures/recognition_engine.py` emitting `FrameAnalysis` diagnostics and `RecognitionEvent`s.
+- [x] Immutable `TemplateSnapshot` loader with atomic reference swaps in `SnapshotService` and background `RecognitionPipeline`.
+- [x] `GestureStudioTab` with live countdown, burst capture, quality feedback, collision override confirmation, and SQLite persistence.
+- [x] `TestingTab` for safe, execution-free recognition verification with real-time confidence meters and telemetry.
+
+### Milestone 4: Dynamic Gestures & DTW Matching (Complete)
+- [x] `MotionSegmenter` state machine tracking combined wrist and MCP speed in palm units/sec, with running palm history, lookback buffer ($300\text{ ms}$), and active motion capture.
+- [x] 17-dimensional dynamic step vector extraction (instantaneous velocity, direction, distance, and 14 joint angles) in `extract_dynamic_step_features`.
+- [x] Piecewise-linear temporal resampling normalizing variable-duration trajectories to 32 uniform spatial steps (`resample_step_vectors`).
+- [x] Vectorized Sakoe-Chiba band-limited DTW matcher ($w = 4$ steps) in pure NumPy with step-vector distance weights.
+- [x] Multi-repetition dynamic gesture recorder with live speed telemetry (`speed / threshold palm/s`), automated quality validation, and cross-repetition consistency verification.
+- [x] Dynamic collision detection checking pairwise DTW distances against registered templates before save.
+
 ### Roadmap to v1.0
-- [ ] **Milestone 3 (In Progress):** Static gesture vertical slice (normalizer, 60-dim feature extractor, static template matcher, Gesture Studio recording tab).
-- [ ] **Milestone 4:** Dynamic gesture engine (motion segmenter, resampler, banded DTW matcher).
-- [ ] **Milestone 5:** Workflow Studio (action catalog, application targeting, dry-run preview).
-- [ ] **Milestone 6:** Live execution worker (`LiveSink`, `WorkflowExecutor`, rate limits, watchdog).
-- [ ] **Milestone 7:** Complete UI polish (Settings tab, keyboard navigation, onboarding).
+- [ ] **Milestone 5 (Next):** Workflow Configuration (actions catalog, deterministic resolver, approved apps, `WorkflowStudioTab`).
+- [ ] **Milestone 6:** Live execution pipeline (`LiveSink`, Win32 `SendInput` desktop adapter, context binding, watchdog, rate limits).
+- [ ] **Milestone 7:** Complete UI polish (Settings tab, keyboard navigation, onboarding wizard, error banners).
 - [ ] **Milestone 8:** Accuracy validation, false-trigger stress testing ($\ge 3\text{ hours}$ negative data), and release.
 
 ---
@@ -174,10 +191,28 @@ gesture-pc/
 │   ├── mediapipe_backend.py    # HandLandmarker Tasks API wrapper
 │   └── hand_tracker.py         # Tracking coordinator
 │
+├── gestures/                   # Recognition, normalization, and gesture matching
+│   ├── normalizer.py           # Aspect correction and palm-unit coordinate transformation
+│   ├── feature_extractor.py    # 60-dim static pose and 17-dim dynamic step extraction
+│   ├── hand_selector.py        # Laterality resolution (RIGHT, LEFT, EITHER)
+│   ├── static_matcher.py       # Nearest-neighbor Mean Landmark Deviation matcher
+│   ├── dynamic_matcher.py      # Vectorized Sakoe-Chiba band-limited DTW matcher
+│   ├── calibration.py          # Empirical dynamic threshold calculation & collision checks
+│   ├── segmenter.py            # Real-time dual wrist/MCP speed motion segmenter
+│   ├── resampler.py            # Trajectory resampling to 32 uniform spatial steps
+│   ├── recorder.py             # Static & dynamic gesture recording state machines
+│   ├── recording_validator.py  # Quality validation, handedness checks, consistency tests
+│   ├── trigger_validator.py    # Stability hold, cooldown, gap tolerance, and rearm gating
+│   ├── recognition_engine.py   # Pure recognition engine emitting FrameAnalysis & events
+│   └── template_loader.py      # Immutable TemplateSnapshot builder
+│
 ├── services/                   # Application coordination & safety
 │   ├── runtime_controller.py   # State machine & transition table enforcement
 │   ├── execution_gate.py       # Epoch-based admission gate
 │   ├── diagnostic_sink.py      # Non-executing sink for TEST/RECORDING
+│   ├── snapshot_service.py     # Thread-safe atomic snapshot swapping & debounced rebuilds
+│   ├── gesture_service.py      # Gesture CRUD, collisions, and persistence coordinator
+│   ├── recognition_pipeline.py # Background camera and landmark tracking thread
 │   └── event_bus.py            # Thread-safe pub/sub bus
 │
 ├── adapters/windows/           # Native Windows adapters
@@ -201,14 +236,17 @@ gesture-pc/
 │   │   ├── status_badge.py     # Vibrant mode badge
 │   │   └── live_overlay.py     # Always-on-top floating emergency stop overlay
 │   └── tabs/
-│       └── live_monitor_tab.py # Live monitor preview & controls
+│       ├── live_monitor_tab.py # Live monitor preview & controls
+│       ├── gesture_studio_tab.py# Gesture recording, calibration, and persistence
+│       └── testing_tab.py      # Safe execution-free recognition verification & telemetry
 │
 ├── tools/
-│   └── benchmark_pipeline.py   # Reproducible feasibility benchmark runner
+│   ├── benchmark_pipeline.py   # Reproducible feasibility benchmark runner
+│   └── evaluate_recognition.py # Synthetic dataset benchmark runner
 │
-└── tests/                      # Automated test suite
+└── tests/                      # Automated test suite (89 passing tests)
     ├── architecture/           # AST import boundary & safety rule enforcement
-    ├── unit/                   # Codecs, gate, settings, controller tests
+    ├── unit/                   # Codecs, gate, normalizer, DTW, segmenter, studio tab tests
     ├── integration/            # Persistence, camera lifecycle, hotkey latency
     └── fakes/                  # FakeCamera, FakeHotkey, FakeClock
 ```
@@ -251,6 +289,8 @@ python main.py
 
 - The application starts safely in **`STOPPED`** mode.
 - Click **Start Test Mode** in the Live Monitor tab to stream your webcam with the real-time 21-landmark skeleton overlay (safe preview; desktop actions will never fire).
+- Switch to **Gesture Studio** to record custom static poses or dynamic gestures with live countdown, trajectory feedback, and automated threshold calibration.
+- Switch to **Testing Studio** to test gesture recognition live with confidence gauges and trigger history without firing any OS actions.
 - Press **`Ctrl+Alt+Shift+X`** at any time to trigger the emergency stop.
 
 ### 3. Running Benchmarks & Tests
@@ -261,7 +301,7 @@ Run the reproducible Milestone 0 feasibility benchmark:
 python tools/benchmark_pipeline.py
 ```
 
-Run the complete automated test suite (30 tests covering unit, integration, and AST architecture rules):
+Run the complete automated test suite (89 tests covering unit, integration, and AST architecture rules):
 
 ```bash
 pytest -v
