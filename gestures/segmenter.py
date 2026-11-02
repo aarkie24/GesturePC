@@ -104,6 +104,7 @@ class MotionSegmenter:
         self._active_frames: List[SegmentFrame] = []
 
         self._last_wrist_pos: Optional[np.ndarray] = None
+        self._last_mcp_pos: Optional[np.ndarray] = None
         self._last_ts_ns: int = 0
         self._smoothed_speed: float = 0.0
 
@@ -127,6 +128,7 @@ class MotionSegmenter:
         self._palm_history.clear()
         self._active_frames.clear()
         self._last_wrist_pos = None
+        self._last_mcp_pos = None
         self._last_ts_ns = 0
         self._smoothed_speed = 0.0
         self._motion_start_accum_ms = 0.0
@@ -178,9 +180,10 @@ class MotionSegmenter:
                 self._last_ts_ns = timestamp_ns
                 return self._state
 
-        # Compute aspect-corrected wrist & palm unit
+        # Compute aspect-corrected wrist, palm, & palm unit
         corrected_image = aspect_correct_image_landmarks(landmarks_image, frame_width, frame_height)
         curr_wrist = corrected_image[0, :2]
+        curr_mcp = corrected_image[9, :2]
         curr_palm = compute_palm_unit_image(corrected_image)
 
         # Update running palm history (1 s window)
@@ -197,10 +200,12 @@ class MotionSegmenter:
         )
         median_palm = max(median_palm, 1e-4)
 
-        # Compute speed
+        # Compute speed based on max displacement of wrist and palm center
         dt_s = (timestamp_ns - self._last_ts_ns) / 1e9 if self._last_ts_ns > 0 else 0.0
-        if self._last_wrist_pos is not None and 0.001 <= dt_s <= 0.5:
-            delta_px = float(np.linalg.norm(curr_wrist - self._last_wrist_pos))
+        if self._last_wrist_pos is not None and self._last_mcp_pos is not None and 0.001 <= dt_s <= 0.5:
+            delta_wrist = float(np.linalg.norm(curr_wrist - self._last_wrist_pos))
+            delta_mcp = float(np.linalg.norm(curr_mcp - self._last_mcp_pos))
+            delta_px = max(delta_wrist, delta_mcp)
             delta_palm = delta_px / median_palm
             raw_speed = delta_palm / dt_s
 
@@ -211,6 +216,7 @@ class MotionSegmenter:
             self._smoothed_speed = 0.0
 
         self._last_wrist_pos = curr_wrist.copy()
+        self._last_mcp_pos = curr_mcp.copy()
         dt_ms = dt_s * 1000.0 if dt_s > 0 else 33.3
         self._last_ts_ns = timestamp_ns
 

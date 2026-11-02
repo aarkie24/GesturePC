@@ -21,6 +21,10 @@ class FramePacket:
         if self.frame_bgr.flags.writeable:
             self.frame_bgr.setflags(write=False)
 
+    @property
+    def timestamp_ns(self) -> int:
+        return self.capture_ts_ns
+
 
 class LatestFrameMailbox:
     """Single-slot thread-safe mailbox where newest frame replaces older unprocessed frame."""
@@ -38,11 +42,12 @@ class LatestFrameMailbox:
             self._version += 1
             self._cond.notify_all()
 
-    def get(self, timeout_sec: float = 0.1) -> Optional[FramePacket]:
+    def get(self, timeout_sec: float = 0.1, timeout_ms: Optional[float] = None) -> Optional[FramePacket]:
         """Waits for and retrieves the latest frame. Consuming leaves slot empty until next frame."""
+        effective_timeout = (timeout_ms / 1000.0) if timeout_ms is not None else timeout_sec
         with self._cond:
             if self._slot is None:
-                self._cond.wait(timeout=timeout_sec)
+                self._cond.wait(timeout=effective_timeout)
             packet = self._slot
             self._slot = None
             return packet
@@ -67,10 +72,11 @@ class LosslessFrameQueue:
         except queue.Full:
             return False
 
-    def get(self, timeout_sec: float = 0.1) -> Optional[FramePacket]:
+    def get(self, timeout_sec: float = 0.1, timeout_ms: Optional[float] = None) -> Optional[FramePacket]:
         """Pulls frame from queue."""
+        effective_timeout = (timeout_ms / 1000.0) if timeout_ms is not None else timeout_sec
         try:
-            return self._queue.get(timeout=timeout_sec)
+            return self._queue.get(timeout=effective_timeout)
         except queue.Empty:
             return None
 

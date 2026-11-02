@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from camera.frame_types import FramePacket
 from domain.enums import GestureType, Hand, RuntimeMode, TrackingStatus
+from domain.exceptions import DuplicateGestureName
 from domain.models import Gesture, GestureSample, RecordingResult, TrackingResult
 from gestures.recorder import (
     DynamicGestureRecorder,
@@ -194,6 +195,7 @@ class GestureStudioTab(QWidget):
         save_layout.addWidget(QLabel("Gesture Name:"), 0, 0)
         self.txt_gesture_name = QLineEdit(self.save_box)
         self.txt_gesture_name.setPlaceholderText("e.g. Open Palm, Thumbs Up, Fist...")
+        self.txt_gesture_name.returnPressed.connect(lambda: self._on_save_gesture_clicked(allow_collision=False))
         save_layout.addWidget(self.txt_gesture_name, 0, 1)
 
         self.lbl_collision_warning = QLabel("", self.save_box)
@@ -307,12 +309,6 @@ class GestureStudioTab(QWidget):
             self.txt_selected_name.clear()
             self._editing_gesture_id = None
 
-    def _on_start_recording_clicked(self) -> None:
-        hand_choice = self.combo_hand.currentText()
-        if "Right" in hand_choice:
-            target_hand = Hand.RIGHT
-        elif "Left" in hand_choice:
-            target_hand = Hand.LEFT
     def _on_type_changed(self) -> None:
         if self.combo_type.currentText() == "Dynamic Movement":
             self.rec_group.setTitle("Record Dynamic Movement (3 Repetitions)")
@@ -331,6 +327,14 @@ class GestureStudioTab(QWidget):
             target_hand = Hand.LEFT
         else:
             target_hand = Hand.EITHER
+
+        # Clean previous recording session
+        self._current_recording_result = None
+        self._pending_collisions.clear()
+        self.lbl_collision_warning.setText("")
+        self.btn_save_anyway.setVisible(False)
+        self.save_box.setEnabled(False)
+        self.progress_bar.setValue(0)
 
         # Transition controller to RECORDING
         try:
@@ -369,15 +373,14 @@ class GestureStudioTab(QWidget):
 
         self.btn_start_record.setEnabled(False)
         self.btn_cancel_record.setEnabled(True)
-        self.save_box.setEnabled(False)
-        self.lbl_collision_warning.setText("")
-        self.btn_save_anyway.setVisible(False)
 
     def _on_cancel_recording_clicked(self) -> None:
         if self._recorder is not None:
             self._recorder.cancel()
+            self._recorder = None
         if self._dynamic_recorder is not None:
             self._dynamic_recorder.cancel()
+            self._dynamic_recorder = None
         try:
             self._controller.transition_to(RuntimeMode.STOPPED, "User cancelled recording")
         except Exception:
@@ -394,13 +397,14 @@ class GestureStudioTab(QWidget):
         # Update camera preview
         self.camera_view.update_frame(packet, tracking)
 
-        # Feed recorder if active
-        if self._recorder is not None and tracking is not None:
-            progress = self._recorder.feed_frame(tracking)
-            self._update_recorder_ui(progress)
-        elif self._dynamic_recorder is not None and tracking is not None:
-            dyn_progress = self._dynamic_recorder.feed_frame(tracking)
-            self._update_dynamic_recorder_ui(dyn_progress)
+        # Feed recorder only when active and in RECORDING mode
+        if self._controller.current_mode == RuntimeMode.RECORDING:
+            if self._recorder is not None and tracking is not None:
+                progress = self._recorder.feed_frame(tracking)
+                self._update_recorder_ui(progress)
+            elif self._dynamic_recorder is not None and tracking is not None:
+                dyn_progress = self._dynamic_recorder.feed_frame(tracking)
+                self._update_dynamic_recorder_ui(dyn_progress)
 
     def _update_recorder_ui(self, progress: RecorderProgress) -> None:
         if progress.state == RecorderState.COUNTDOWN:
@@ -415,9 +419,11 @@ class GestureStudioTab(QWidget):
             self.progress_bar.setValue(100)
             self.lbl_status.setText(progress.feedback_message)
             self._current_recording_result = self._recorder.get_result()
+            self._recorder = None  # Reset active recorder immediately
             self._on_recording_completed()
         elif progress.state == RecorderState.FAILED:
             self.lbl_status.setText(f"Capture Failed: {progress.feedback_message}")
+            self._recorder = None
             try:
                 self._controller.transition_to(RuntimeMode.STOPPED, "Recording failed")
             except Exception:
@@ -449,9 +455,11 @@ class GestureStudioTab(QWidget):
             self.progress_bar.setValue(100)
             self.lbl_status.setText(progress.feedback_message)
             self._current_recording_result = self._dynamic_recorder.get_result()
+            self._dynamic_recorder = None  # Reset dynamic recorder immediately
             self._on_recording_completed()
         elif progress.state == RecorderState.FAILED:
             self.lbl_status.setText(f"Recording Failed: {progress.feedback_message}")
+            self._dynamic_recorder = None
             try:
                 self._controller.transition_to(RuntimeMode.STOPPED, "Recording failed")
             except Exception:
@@ -471,24 +479,29 @@ class GestureStudioTab(QWidget):
             pass
 
         # Check collisions immediately for visual feedback
+        collisions = []
         if self._current_recording_result and self._current_recording_result.samples:
-            if self._current_recording_result.gesture_type == GestureType.DYNAMIC:
-                collisions = self._gesture_service.check_dynamic_collisions(
-                    samples=self._current_recording_result.samples,
-                    hand=self._current_recording_result.hand,
-                )
-            else:
-                collisions = self._gesture_service.check_static_collisions(
-                    samples=self._current_recording_result.samples,
-                    hand=self._current_recording_result.hand,
-                )
+            try:
+                if self._current_recording_result.gesture_type == GestureType.DYNAMIC:
+                    collisions = self._gesture_service.check_dynamic_collisions(
+                        samples=self._current_recording_result.samples,
+                        hand=self._current_recording_result.hand,
+                    )
+                else:
+                    collisions = self._gesture_service.check_static_collisions(
+                        samples=self._current_recording_result.samples,
+                        hand=self._current_recording_result.hand,
+                    )
+            except Exception as exc:
+                logger.warning("Error checking collisions during completion: %s", exc)
+                collisions = []
 
             self._pending_collisions = collisions
             if collisions:
                 coll_str = ", ".join(f"'{name}' (dist={dist:.3f})" for name, dist in collisions)
                 self.lbl_collision_warning.setText(
                     f"Warning: Gesture is very close to existing gesture(s): {coll_str}.\n"
-                    "Consider re-recording or use 'Save Anyway'."
+                    "Consider re-recording or choose 'Save Anyway'."
                 )
                 self.btn_save_anyway.setVisible(True)
             else:
@@ -499,54 +512,99 @@ class GestureStudioTab(QWidget):
         name = self.txt_gesture_name.text().strip()
         if not name:
             QMessageBox.warning(self, "Validation Error", "Please enter a name for the gesture.")
+            self.txt_gesture_name.setFocus()
             return
 
         if not self._current_recording_result or not self._current_recording_result.samples:
-            QMessageBox.warning(self, "No Samples", "No valid samples available to save.")
+            QMessageBox.warning(self, "No Samples", "No valid samples available to save. Please record again.")
             return
 
-        gesture, collisions = self._gesture_service.create_gesture(
-            name=name,
-            gesture_type=self._current_recording_result.gesture_type,
-            hand=self._current_recording_result.hand,
-            samples=self._current_recording_result.samples,
-            threshold_scale=1.0,
-            allow_collision=allow_collision,
-        )
-
-        if gesture is None and collisions:
-            coll_str = ", ".join(f"'{n}' (dist={d:.3f})" for n, d in collisions)
-            QMessageBox.warning(
+        # If saving normally (allow_collision=False) but collisions were detected, ask the user
+        if not allow_collision and self._pending_collisions:
+            coll_str = ", ".join(f"'{n}' (dist={d:.3f})" for n, d in self._pending_collisions)
+            reply = QMessageBox.question(
                 self,
                 "Collision Conflict",
-                f"Cannot save gesture because it conflicts with: {coll_str}.\n"
-                "Please re-record or choose 'Save Anyway'.",
+                f"This gesture is very close to existing gesture(s):\n{coll_str}\n\n"
+                "Would you like to save anyway and override the collision?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
             )
-            self.btn_save_anyway.setVisible(True)
-            return
+            if reply == QMessageBox.StandardButton.Yes:
+                allow_collision = True
+            else:
+                self.btn_save_anyway.setVisible(True)
+                return
 
-        QMessageBox.information(self, "Saved", f"Gesture '{name}' saved successfully!")
-        self.txt_gesture_name.clear()
-        self.lbl_collision_warning.setText("")
-        self.btn_save_anyway.setVisible(False)
-        self.save_box.setEnabled(False)
-        self.refresh_gestures_list()
+        try:
+            gesture, collisions = self._gesture_service.create_gesture(
+                name=name,
+                gesture_type=self._current_recording_result.gesture_type,
+                hand=self._current_recording_result.hand,
+                samples=self._current_recording_result.samples,
+                threshold_scale=1.0,
+                allow_collision=allow_collision,
+            )
+
+            if gesture is None and collisions:
+                coll_str = ", ".join(f"'{n}' (dist={d:.3f})" for n, d in collisions)
+                self.btn_save_anyway.setVisible(True)
+                reply = QMessageBox.question(
+                    self,
+                    "Collision Conflict",
+                    f"Cannot save gesture because it conflicts with:\n{coll_str}\n\n"
+                    "Would you like to save anyway and override the collision?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if reply == QMessageBox.StandardButton.Yes:
+                    self._on_save_gesture_clicked(allow_collision=True)
+                return
+
+            if gesture is None:
+                QMessageBox.warning(self, "Error", "Could not save gesture. Please try recording again.")
+                return
+
+            QMessageBox.information(self, "Saved", f"Gesture '{name}' saved successfully!")
+            self.txt_gesture_name.clear()
+            self.lbl_collision_warning.setText("")
+            self.btn_save_anyway.setVisible(False)
+            self.save_box.setEnabled(False)
+            self._current_recording_result = None
+            self._pending_collisions.clear()
+            self.lbl_status.setText(f"Gesture '{name}' saved! Ready to record another gesture.")
+            self.progress_bar.setValue(0)
+            self.refresh_gestures_list()
+
+        except DuplicateGestureName:
+            QMessageBox.warning(
+                self,
+                "Duplicate Gesture Name",
+                f"A gesture named '{name}' already exists. Please choose a different name.",
+            )
+            self.txt_gesture_name.selectAll()
+            self.txt_gesture_name.setFocus()
+        except Exception as exc:
+            logger.exception("Failed to save gesture: %s", exc)
+            QMessageBox.critical(
+                self,
+                "Save Failed",
+                f"An error occurred while saving the gesture:\n{exc}",
+            )
 
     @Slot(str, str)
     def _on_mode_changed(self, mode_str: str, reason: str) -> None:
         if mode_str != RuntimeMode.RECORDING.value:
-            if self._recorder is not None and self._recorder.state in (
-                RecorderState.COUNTDOWN,
-                RecorderState.CAPTURING,
-            ):
-                self._recorder.cancel()
+            if self._recorder is not None:
+                if self._recorder.state in (RecorderState.COUNTDOWN, RecorderState.CAPTURING):
+                    self._recorder.cancel()
+                self._recorder = None
                 self.btn_start_record.setEnabled(True)
                 self.btn_cancel_record.setEnabled(False)
-            if self._dynamic_recorder is not None and self._dynamic_recorder.state in (
-                RecorderState.COUNTDOWN,
-                RecorderState.CAPTURING,
-            ):
-                self._dynamic_recorder.cancel()
+            if self._dynamic_recorder is not None:
+                if self._dynamic_recorder.state in (RecorderState.COUNTDOWN, RecorderState.CAPTURING):
+                    self._dynamic_recorder.cancel()
+                self._dynamic_recorder = None
                 self.btn_start_record.setEnabled(True)
                 self.btn_cancel_record.setEnabled(False)
 

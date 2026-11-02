@@ -370,17 +370,21 @@ class DynamicGestureRecorder:
             ratio = min(1.0, elapsed_capture_ms / float(self.max_window_ms))
 
             if seg_state == SegmenterState.ACTIVE:
-                self._feedback = f"Recording motion ({self._segmenter.smoothed_speed:.1f} palm/s)..."
+                self._feedback = f"Motion active ({self._segmenter.smoothed_speed:.1f} palm/s)! Complete motion and hold still to finish..."
             elif seg_state == SegmenterState.ENDED:
                 self._process_ended_segment(w, h, now_ns)
             elif seg_state == SegmenterState.ABORTED:
                 # Retry repetition
-                self._feedback = "Tracking lost during motion. Let's retry this repetition..."
+                self._feedback = "Tracking gap exceeded limit. Retrying repetition..."
                 self._restart_countdown(now_ns)
             elif elapsed_capture_ms >= self.max_window_ms:
                 # Capture window timed out
-                self._feedback = "Movement window timed out. Let's retry this repetition..."
+                self._feedback = "Window timed out before motion ended. Retrying repetition..."
                 self._restart_countdown(now_ns)
+            else:
+                speed = self._segmenter.smoothed_speed
+                thresh = self._segmenter.motion_start_speed
+                self._feedback = f"Perform gesture now! (speed: {speed:.1f} / {thresh:.1f} palm/s)"
 
             return DynamicRecorderProgress(
                 state=self._state,

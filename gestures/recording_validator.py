@@ -207,32 +207,40 @@ class RecordingValidator:
                 )
 
         # Hand label check
+        # Hand label check
         target_str = target_hand.value.capitalize()
         valid_indices: List[int] = []
+        wrong_hand_count = 0
         for idx, h in enumerate(hand_observations):
             if h is None:
                 continue
             if target_hand != Hand.EITHER and h.label.capitalize() != target_str:
-                return (
-                    False,
-                    RejectReason.WRONG_HAND,
-                    f"Expected {target_str} hand, but detected {h.label} hand during movement.",
-                    0.0,
-                    [],
-                )
+                wrong_hand_count += 1
+                continue
             valid_indices.append(idx)
+
+        if target_hand != Hand.EITHER and wrong_hand_count > len(valid_indices):
+            return (
+                False,
+                RejectReason.WRONG_HAND,
+                f"Expected {target_str} hand, but detected {wrong_hand_count} opposite hand frames.",
+                0.0,
+                [],
+            )
 
         if len(valid_indices) < 2:
             return False, RejectReason.NO_HAND, "Insufficient tracked hand frames.", 0.0, []
 
-        # Path length calculation in palm units
+        # Path length calculation in palm units (evaluating max of wrist and palm center)
         palms: List[float] = []
         wrists: List[np.ndarray] = []
+        mcps: List[np.ndarray] = []
         for idx in valid_indices:
             h = hand_observations[idx]
             assert h is not None
             corrected = aspect_correct_image_landmarks(h.landmarks_image, frame_width, frame_height)
             wrists.append(corrected[0, :2])
+            mcps.append(corrected[9, :2])
             p = compute_palm_unit_image(corrected)
             if p > 1e-4:
                 palms.append(p)
@@ -241,8 +249,14 @@ class RecordingValidator:
         median_palm = max(median_palm, 1e-4)
 
         wrist_arr = np.array(wrists)
-        diffs = np.linalg.norm(np.diff(wrist_arr, axis=0), axis=1)
-        path_length = float(np.sum(diffs) / median_palm)
+        wrist_diffs = np.linalg.norm(np.diff(wrist_arr, axis=0), axis=1)
+        wrist_path = float(np.sum(wrist_diffs) / median_palm)
+
+        mcp_arr = np.array(mcps)
+        mcp_diffs = np.linalg.norm(np.diff(mcp_arr, axis=0), axis=1)
+        mcp_path = float(np.sum(mcp_diffs) / median_palm)
+
+        path_length = max(wrist_path, mcp_path)
 
         if path_length < min_motion_path_palm:
             return (

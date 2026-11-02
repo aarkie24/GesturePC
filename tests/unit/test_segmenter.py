@@ -115,3 +115,37 @@ def test_segmenter_aborts_on_excessive_gap():
 
     assert state == SegmenterState.ABORTED
     assert segmenter.pop_segment() is None
+
+
+def test_segmenter_detects_palm_motion_when_wrist_pivots():
+    """Verifies that hand motion pivoting around wrist triggers ACTIVE state."""
+    segmenter = MotionSegmenter(motion_start_speed=0.5, motion_start_ms=80)
+    w, h = 640, 480
+    ts_ns = 0
+
+    # Stationary for 300 ms
+    for _ in range(10):
+        ts_ns += 33_333_333
+        world, img = make_landmarks(0.5, 0.5, palm_len=0.2)
+        segmenter.update(world, img, w, h, ts_ns)
+    assert segmenter.state == SegmenterState.IDLE
+
+    # Wrist stays stationary at (0.5, 0.5), but middle MCP moves horizontally (hand wave)
+    mcp_x = 0.5
+    active_observed = False
+    for _ in range(10):
+        ts_ns += 33_333_333
+        mcp_x += 0.02  # MCP displacement
+        image_lm = np.zeros((21, 3), dtype=np.float32)
+        image_lm[0, :2] = [0.5, 0.5]  # Wrist fixed
+        image_lm[9, :2] = [mcp_x, 0.3]  # MCP swinging
+        world_lm = np.zeros((21, 3), dtype=np.float32)
+        world_lm[0, :] = [0.0, 0.0, 0.0]
+        world_lm[9, :] = [0.0, 0.08, 0.0]
+
+        state = segmenter.update(world_lm, image_lm, w, h, ts_ns)
+        if state == SegmenterState.ACTIVE:
+            active_observed = True
+            break
+
+    assert active_observed, "Hand wave pivoting around wrist should be recognized as ACTIVE motion"

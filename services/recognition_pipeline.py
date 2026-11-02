@@ -81,67 +81,71 @@ class RecognitionPipeline:
         logger.debug("Entering recognition pipeline processing loop.")
 
         while not self._stop_event.is_set():
-            mode = self._controller.current_mode
-            if mode == RuntimeMode.STOPPED:
-                # Camera is stopped, wait briefly
-                self._stop_event.wait(0.05)
-                continue
-
-            # Fetch latest frame from mailbox
-            packet = self._camera_manager.live_mailbox.get(timeout_ms=50)
-            if packet is None:
-                continue
-
-            # Extract hand landmarks via HandTracker
-            ts_ms = int(packet.timestamp_ns / 1_000_000)
             try:
-                tracking_res = self._hand_tracker.process_frame(
-                    frame_bgr=packet.frame_bgr,
-                    timestamp_ms=ts_ms,
-                    frame_id=packet.frame_id,
-                    capture_ts_ns=packet.timestamp_ns,
-                )
-            except Exception as exc:
-                logger.error("Error during hand landmark extraction: %s", exc)
-                continue
+                mode = self._controller.current_mode
+                if mode == RuntimeMode.STOPPED:
+                    # Camera is stopped, wait briefly
+                    self._stop_event.wait(0.05)
+                    continue
 
-            # Forward video frame and skeleton landmarks to UI preview
-            if self._qt_bridge is not None:
-                self._qt_bridge.emit_frame(packet, tracking_res)
+                # Fetch latest frame from mailbox
+                packet = self._camera_manager.live_mailbox.get(timeout_sec=0.05)
+                if packet is None:
+                    continue
 
-            # In TEST or LIVE mode: evaluate recognition engine
-            if mode in (RuntimeMode.TEST, RuntimeMode.LIVE):
-                snapshot = self._snapshot_service.get_template_snapshot()
-                tracked_hand_enum = Hand(self._settings.tracked_hand) if self._settings else Hand.RIGHT
-                sensitivity = self._settings.sensitivity if self._settings else 1.0
-                margin_limit = self._settings.margin_ratio if self._settings else 0.80
+                # Extract hand landmarks via HandTracker
+                ts_ms = int(packet.capture_ts_ns / 1_000_000)
+                try:
+                    tracking_res = self._hand_tracker.process_frame(
+                        frame_bgr=packet.frame_bgr,
+                        timestamp_ms=ts_ms,
+                        frame_id=packet.frame_id,
+                        capture_ts_ns=packet.capture_ts_ns,
+                    )
+                except Exception as exc:
+                    logger.error("Error during hand landmark extraction: %s", exc)
+                    tracking_res = None
 
-                analysis, event = self._engine.process(
-                    tracking_result=tracking_res,
-                    snapshot=snapshot,
-                    tracked_hand=tracked_hand_enum,
-                    global_sensitivity=sensitivity,
-                    margin_ratio_limit=margin_limit,
-                )
-
-                # Feed active sink
-                active_sink = self._controller.active_sink
-                if active_sink is not None:
-                    try:
-                        active_sink.on_frame_analysis(analysis)
-                    except Exception as exc:
-                        logger.error("Error in active sink on_frame_analysis: %s", exc)
-
-                    if event is not None:
-                        try:
-                            active_sink.on_recognition_event(event)
-                        except Exception as exc:
-                            logger.error("Error in active sink on_recognition_event: %s", exc)
-
-                # Send telemetry and events to UI via QtBridge
+                # Forward video frame and skeleton landmarks to UI preview
                 if self._qt_bridge is not None:
-                    self._qt_bridge.emit_frame_analysis(analysis)
-                    if event is not None:
-                        self._qt_bridge.emit_trigger_recognized(event)
+                    self._qt_bridge.emit_frame(packet, tracking_res)
+
+                # In TEST or LIVE mode: evaluate recognition engine
+                if mode in (RuntimeMode.TEST, RuntimeMode.LIVE) and tracking_res is not None:
+                    snapshot = self._snapshot_service.get_template_snapshot()
+                    tracked_hand_enum = Hand(self._settings.tracked_hand) if self._settings else Hand.RIGHT
+                    sensitivity = self._settings.sensitivity if self._settings else 1.0
+                    margin_limit = self._settings.margin_ratio if self._settings else 0.80
+
+                    analysis, event = self._engine.process(
+                        tracking_result=tracking_res,
+                        snapshot=snapshot,
+                        tracked_hand=tracked_hand_enum,
+                        global_sensitivity=sensitivity,
+                        margin_ratio_limit=margin_limit,
+                    )
+
+                    # Feed active sink
+                    active_sink = self._controller.active_sink
+                    if active_sink is not None:
+                        try:
+                            active_sink.on_frame_analysis(analysis)
+                        except Exception as exc:
+                            logger.error("Error in active sink on_frame_analysis: %s", exc)
+
+                        if event is not None:
+                            try:
+                                active_sink.on_recognition_event(event)
+                            except Exception as exc:
+                                logger.error("Error in active sink on_recognition_event: %s", exc)
+
+                    # Send telemetry and events to UI via QtBridge
+                    if self._qt_bridge is not None:
+                        self._qt_bridge.emit_frame_analysis(analysis)
+                        if event is not None:
+                            self._qt_bridge.emit_trigger_recognized(event)
+            except Exception as exc:
+                logger.exception("Unexpected error in recognition pipeline loop: %s", exc)
+                time.sleep(0.05)
 
         logger.debug("Exited recognition pipeline processing loop.")

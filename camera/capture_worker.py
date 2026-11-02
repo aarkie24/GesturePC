@@ -117,4 +117,4 @@ class CaptureWorker:
             # In recording mode, also route to lossless queue
             if self._is_recording and self._recording_queue is not None:
                 if not self._recording_queue.put(packet):
-                    logger.warning("Recording queue overflow; dropped frame %d", self._frame_id)
+                    logger.debug("Recording queue overflow; dropped frame %d", self._frame_id)
