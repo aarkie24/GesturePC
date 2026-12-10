@@ -28,13 +28,14 @@ Earlier prototype defaults such as dynamic swipes and dragging, and examples suc
 
 ## Next step
 
-GP-T04 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
+GP-T05 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 
 ## Development evidence
 
 - **GP-T01 complete.** Editable install in `.venv`, `pip check`, offscreen Qt startup, `gesturepc --check-tracker .models/hand_landmarker.task`, and `python -m pytest -q` passed on Windows build 26300. The suite passed 2 tests. Verified Python 3.11.9, MediaPipe 0.10.33, OpenCV 4.14.0, NumPy 2.4.6, and PySide6 Essentials 6.12.1. The CPU check processed a blank frame using the checksum-verified model. MediaPipe 0.10.35 attempted telemetry during the synthetic check. The pinned release completed the same check without that log.
 - **GP-T02 complete.** The four camera regressions passed, and the owner reported that the webcam check passed. No per-pose observations or latency numbers were shared. The full suite passed 25 tests when the owner check was recorded.
 - **GP-T03 complete.** `python -m gesturepc` opens Live Monitor in a native window with an explicit camera control, preview, hand landmarks and latency. The UI polls the pipeline's latest preview slot from a Qt timer. Three offscreen tests verified the overlay, status, launch path and camera teardown. All 28 tests passed.
+- **GP-T04 complete.** Static features use hand-specific wrist-relative shapes. Two-hand poses also retain relative wrist placement and apparent hand scale. Three averaged bursts must all meet the approved 0.95 pairwise cosine cutoff. Five focused tests and all 33 tests passed. The default minimum of three valid frames per burst is an implementation starting point and needs real capture evaluation.
 - **GP-T09 complete.** The four approved actions and ordered SQLite workflow definitions are implemented. Workflow name comparisons ignore surrounding whitespace and case. Canonical ordered action JSON enforces sequence uniqueness in SQLite. Focused tests passed 4 and the full suite passed 10, including reopen, editing, order, and duplicate rejection.
 - **GP-T10 complete.** The workflow runner admits one run, drops competing requests, dispatches in order, reports the first failed step, and observes cancellation between actions. The focused runner suite passed 3 tests and the full suite passed 13. Desktop effects were verified with fake actions.
 - **GP-T11 complete.** Disarmed startup, explicit arming, and global stop routing are implemented. Fake Win32 and fake action checks verify registration failure, manual Run with Live off, and emergency cancellation of either workflow source. Focused tests passed 6 and the full suite passed 19. Runtime wiring into the desktop views and physical hotkey verification remain pending.
