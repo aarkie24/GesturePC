@@ -7,17 +7,27 @@ from typing import Sequence
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = ArgumentParser(prog="gesturepc", description="GesturePC development tools")
-    parser.add_argument("--check-tracker", type=Path, metavar="MODEL", help="Run a CPU model smoke check")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-tracker", type=Path, metavar="MODEL", help="Run a CPU model smoke check")
+    mode.add_argument("--inspect-camera", type=Path, metavar="MODEL", help="Show live hand observations for 30 seconds")
+    parser.add_argument("--camera-index", type=int, default=0, help="OpenCV camera index for inspection")
     args = parser.parse_args(argv)
-    if args.check_tracker is None:
+    if args.check_tracker is None and args.inspect_camera is None:
         parser.print_help()
         return 0
 
-    from gesturepc.camera.model import check_model
-
     try:
-        check_model(args.check_tracker)
+        if args.inspect_camera is not None:
+            from gesturepc.camera.diagnostics import inspect_camera
+
+            if args.camera_index < 0:
+                parser.error("camera index must be nonnegative")
+            inspect_camera(args.inspect_camera, args.camera_index)
+        else:
+            from gesturepc.camera.model import check_model
+
+            check_model(args.check_tracker)
+            print("MediaPipe CPU tracker initialized and processed a blank frame.")
     except (OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f"Tracker check failed: {error}\n")
-    print("MediaPipe CPU tracker initialized and processed a blank frame.")
     return 0
