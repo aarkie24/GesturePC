@@ -6,7 +6,10 @@ import numpy as np
 import pytest
 
 from gesturepc.adapters.windows.foreground import ForegroundApplication
+from gesturepc.gestures.arbitration import choose_trigger
 from gesturepc.gestures.features import PoseMode
+from gesturepc.gestures.matcher import PoseMatch
+from gesturepc.gestures.trigger import HoldTrigger
 from gesturepc.storage.gestures import GestureStore
 from gesturepc.storage.integrations import IntegrationStore
 from gesturepc.storage.workflows import WorkflowStore
@@ -46,6 +49,37 @@ def test_simultaneous_pairs_are_order_independent_and_require_both_sides(data):
     with pytest.raises(ValueError, match="one left-hand pose"):
         store.create((left.id, both.id), base.id)
     assert store.create((both.id,), base.id).trigger == (both.id,)
+
+
+def test_second_hand_starts_fresh_hold_and_ambiguous_combined_shapes_are_suppressed(data):
+    store, left, right, both, base, specific = data
+    store.create((left.id,), base.id)
+    store.create((left.id, right.id), specific.id, "C:/app.exe")
+    store.create((both.id,), base.id, "C:/app.exe")
+    now = 0
+    gate = HoldTrigger(hold_ns=100, clock_ns=lambda: now)
+
+    def update(*poses, app=None):
+        matches = tuple(PoseMatch(pose, 1.0) for pose in poses)
+        return gate.update(choose_trigger(matches, lambda trigger: store.resolve(trigger, app) is not None))
+
+    assert update(left, app="C:/app.exe") is None
+    now = 99
+    assert update(left, right, app="C:/app.exe") is None
+    now = 100
+    assert update(left, right, app="C:/app.exe") is None
+    now = 199
+    assert update(left, right, app="C:/app.exe") == (left.id, right.id)
+    assert update(left, right, both, app="C:/app.exe") is None
+
+    assert update(left, right) is None
+    now = 300
+    assert update(left, right) is None
+    assert update(left) is None
+    now = 399
+    assert update(left) is None
+    now = 400
+    assert update(left) == (left.id,)
 
 
 @pytest.mark.skipif(not hasattr(ctypes, "WinDLL"), reason="Win32 adapter")

@@ -24,7 +24,7 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | GP-T11 | GP-T10 | **Complete.** Implement disarmed startup, explicit arm/disarm, and global stop handling. Verify cancellation of a manual or live run and that stop blocks new desktop actions. Repeat with the cursor in GP-T17. |
 | GP-T12 | GP-T11 | **Complete.** Add the Win32 action adapter for the approved catalog. The owner confirmed the desktop actions and emergency-stop check passed. |
 | GP-T13 | GP-T05, GP-T09 | **Complete.** Persist integrations and resolve foreground Win32 app → base. Test uniqueness, reversed pairs, multiple contexts pointing to one workflow, and zero execution when no binding matches. |
-| GP-T14 | GP-T08, GP-T13 | Resolve combined poses and simultaneous pairs in app context. Verify a second hand can join before firing, the combined candidate starts a fresh hold, and an unbound pair suppresses its singles until only one remains. |
+| GP-T14 | GP-T08, GP-T13 | **Complete.** Resolve combined poses and simultaneous pairs in app context. Verify a second hand can join before firing, the combined candidate starts a fresh hold, and an unbound pair suppresses its singles until only one remains. |
 | GP-T15 | GP-T11, GP-T12 | Deliver Workflow Management editing, explicit manual Run with Live off, and failure feedback. Verify those paths through the visible controls and prove that manual execution shares the same worker. |
 | GP-T16 | GP-T12, GP-T14, GP-T15 | Deliver the Integrations UI and Live routing. On Windows, use one static gesture for the media example and verify app-specific versus base dispatch. Add the end-to-end regression for a bound gesture producing zero actions in safe testing. |
 
