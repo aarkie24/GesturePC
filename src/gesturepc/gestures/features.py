@@ -19,6 +19,7 @@ class PoseMode(StrEnum):
 
 
 Feature = NDArray[np.float64]
+FINGER_JOINTS = np.array([(0, base, base + 1, base + 2, base + 3) for base in (1, 5, 9, 13, 17)])
 
 
 def unit_vector(vector: Feature) -> Feature:
@@ -59,4 +60,27 @@ def extract_pose(hands: tuple[HandLandmarks, ...], mode: PoseMode, width: int, h
 
 
 def similarity(first: Feature, second: Feature) -> float:
-    return float(np.clip(np.dot(unit_vector(first), unit_vector(second)), -1.0, 1.0))
+    shape_score = float(np.clip(np.dot(unit_vector(first), unit_vector(second)), -1.0, 1.0))
+    first_curl = _finger_curl(first)
+    second_curl = _finger_curl(second)
+    if first_curl is None or second_curl is None:
+        return shape_score
+    curl_score = float(np.clip(np.dot(first_curl, second_curl), -1.0, 1.0))
+    # Matching bends can never hide a change in orientation or two-hand placement.
+    return min(shape_score, 0.35 * shape_score + 0.65 * curl_score)
+
+
+def _finger_curl(feature: Feature) -> Feature | None:
+    hand_values = 126 if feature.shape == (130,) else 63
+    if feature.shape not in ((63,), (130,)):
+        return None
+    # Reconstruct each local hand from the existing stored vectors. Bend angles are scale-independent.
+    points = feature[:hand_values].reshape(-1, 21, 3)
+    bones = np.diff(points[:, FINGER_JOINTS], axis=2)
+    lengths = np.linalg.norm(bones, axis=-1, keepdims=True)
+    if np.any(lengths <= 1e-8):
+        return None
+    directions = bones / lengths
+    dots = np.sum(directions[:, :, :-1] * directions[:, :, 1:], axis=-1)
+    angles = 1.5 * np.arccos(np.clip(dots, -1.0, 1.0))
+    return unit_vector(np.stack((np.cos(angles), np.sin(angles)), axis=-1).ravel())
