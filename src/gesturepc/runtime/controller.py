@@ -1,5 +1,6 @@
 """Gate manual and live workflow requests and handle emergency cancellation."""
 
+from collections.abc import Callable
 from concurrent.futures import Future
 from threading import Lock
 
@@ -23,6 +24,10 @@ class RuntimeController:
     def stop_available(self) -> bool:
         with self._lock:
             return self._stop_available
+
+    @property
+    def busy(self) -> bool:
+        return self._runner.busy
 
     def set_stop_available(self, available: bool) -> None:
         with self._lock:
@@ -49,3 +54,10 @@ class RuntimeController:
     def run_live(self, workflow: Workflow) -> Future[RunResult] | None:
         with self._lock:
             return self._runner.start(workflow) if self._armed else None
+
+    def pointer_action(self, dispatch: Callable[[], None]) -> bool:
+        with self._lock:
+            if not self._armed:
+                return False
+            dispatch()
+            return True

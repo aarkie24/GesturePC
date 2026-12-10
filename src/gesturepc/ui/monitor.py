@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QCloseEvent, QImage, QPainter, QPaintEvent, QPen
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from gesturepc.camera.pipeline import CameraPipeline, HandLandmarks, PreviewFrame
 
@@ -72,6 +72,22 @@ class LiveMonitor(QWidget):
         self.camera_status.setWordWrap(True)
         self.hands_status = QLabel("—")
         self.latency_status = QLabel("—")
+        self.automation_status = QLabel("Live off")
+        self.automation_status.setWordWrap(True)
+        self.live_button = QPushButton("Enable Live")
+        self.live_button.hide()
+        self.cursor_toggle = QComboBox()
+        self.cursor_click = QComboBox()
+        self.cursor_smoothing = QCheckBox("Smooth cursor")
+        self.cursor_status = QLabel("Cursor off")
+        self.cursor_controls = QWidget()
+        cursor_layout = QFormLayout(self.cursor_controls)
+        cursor_layout.setContentsMargins(0, 0, 0, 0)
+        cursor_layout.addRow("Toggle pose", self.cursor_toggle)
+        cursor_layout.addRow("Click pose", self.cursor_click)
+        cursor_layout.addRow(self.cursor_smoothing)
+        cursor_layout.addRow(self.cursor_status)
+        self.cursor_controls.hide()
         self.camera_button = QPushButton("Start Camera")
         self.camera_button.clicked.connect(self._toggle_camera)
 
@@ -83,7 +99,7 @@ class LiveMonitor(QWidget):
         sidebar.setContentsMargins(16, 16, 16, 16)
         for label, value in (
             ("Camera", self.camera_status), ("Hands detected", self.hands_status),
-            ("Tracking latency", self.latency_status), ("Automation", QLabel("Live off")),
+            ("Tracking latency", self.latency_status), ("Automation", self.automation_status),
         ):
             heading = QLabel(label)
             heading.setObjectName("fieldName")
@@ -91,6 +107,8 @@ class LiveMonitor(QWidget):
             sidebar.addWidget(value)
             sidebar.addSpacing(10)
         sidebar.addStretch()
+        sidebar.addWidget(self.cursor_controls)
+        sidebar.addWidget(self.live_button)
         sidebar.addWidget(self.camera_button)
 
         content = QHBoxLayout()

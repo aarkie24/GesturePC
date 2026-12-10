@@ -52,6 +52,40 @@ As later milestones land, use the full checklist:
 
 Capture observations and conditions alongside measured latency and background CPU/RAM use. The owner supplies hardware evidence.
 
+### GP-T16 Live workflow check
+
+1. Save a static pose in Gesture Registration. In Workflow Editor, save a media play/pause workflow and a second workflow with a window snap action.
+2. In Integrations, bind the same pose twice. Leave Application blank for the media workflow and select a test application's actual `.exe` for the snap workflow.
+3. Use Gesture Testing and hold the bound pose. Confirm the sidebar recognizes it and no action runs.
+4. Switch to Live Monitor, start the camera if needed, and select **Enable Live**. With a different app foreground and a media session playing, hold the pose for a second and check play/pause. Release it. Focus the app selected in step 2, hold it again, and verify that only the snap workflow runs. End the check with **Ctrl+Alt+Shift+X** and confirm Live turns off.
+
+## Windows v1 checklist
+
+Launch from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m gesturepc
+```
+
+1. **Registration and isolation.** Record or reuse a left-hand pose, a right-hand pose, and a two-hand pose. In Gesture Testing, verify each one as well as an unsaved pose. Test two similar poses and a brief tracking loss. A matching pose with an integration must produce zero desktop input on this tab.
+2. **Workflow and Chrome URL.** In Workflow Editor, select **Open URL in Chrome**, enter `https://www.youtube.com/`, click **Add Step**, save the workflow, and run it with Live off. It should open the page in Chrome. Also bind it to a gesture and verify it from Live Monitor. Check that an address without `https://` or `http://` is rejected. The URL workflow needs Chrome installed. It works independently of the optional site extension.
+3. **Live workflow context.** Run the GP-T16 check above. Try two simultaneous single-hand poses with a bound pair and then two without a bound pair. Hold a fired pose to check repeat suppression, then release before trying it again.
+4. **Cursor control.** With Live off, select a registered pinch or OK sign under **Toggle pose** and a different pose on the same hand under **Click pose**. Enable Live and hold the toggle for a second. Move your controlling hand to reach the screen edges. Make the click pose and verify that it clicks a harmless target as soon as recognition accepts it. Keep holding to check that it clicks once, then release and try again. Occlude the controlling hand while holding the click pose. The pointer should freeze, resume on reacquisition, and wait for release before clicking again. Make a workflow gesture with the free hand. Verify the stop shortcut exits cursor mode. Compare small movements, quick movements, and reacquisition with **Smooth cursor** on and off, changing the setting with Live off. Report jitter, lag, edge reach, and any jump on recovery.
+5. **Chrome site context.** Follow the setup below. With Live off, give one gesture a base binding, a Chrome application binding, and two site bindings with visibly different actions. Enable Live in Live Monitor. In Chrome, try the pose on each configured hostname and then an unconfigured page such as `chrome://settings`. Verify site → app → base behavior, including base behavior in an unbound non-Chrome app. Try changing tabs while holding the pose and verify the new context requires a fresh hold. Disable the extension, wait two seconds, and verify the Chrome application or base fallback. Record end-to-end latency, missed or false triggers, and background CPU/RAM during your run.
+
+### Set up Chrome site context
+
+1. Open `chrome://extensions` in your regular Chrome profile, enable **Developer mode**, and choose **Load unpacked**. Select the `chrome-extension` folder in this checkout. The assembled JavaScript is included.
+2. Copy the extension's 32-character ID. From the repository root, run the following with that ID. This registers the native host for your Windows user only.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m gesturepc.adapters.windows.native_host '<extension-id>'
+   ```
+
+3. Click **Reload** on the extension card. In GesturePC's **Integrations** tab, enter the exact hostname from the address bar in **Chrome site** and leave Application blank for a site rule. For example, `www.youtube.com` and `youtube.com` are different bindings. A page path, query, or browser-internal address does not form a site binding.
+
+Run the extension regression with `node --test chrome-extension/background.test.cjs`. When editing the TypeScript source, rebuild from `chrome-extension` with `npm exec --yes --package=typescript@5.9.3 -- tsc -p tsconfig.json`.
+
 ## Completion requirements
 
 Run the focused tests and full available regression suite after the final remediation. Review the diff and match every acceptance criterion to evidence. Capture manual pass, fail, or pending status for applicable owner checks. A required failed, skipped, or unrun check keeps the affected task open. Record exact commands, outcomes, and follow-ups in [PROGRESS.md](PROGRESS.md), then follow the checkpoint procedure in [AGENTS.md](AGENTS.md).

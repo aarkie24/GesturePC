@@ -13,8 +13,12 @@ from gesturepc.workflows.runner import RunStatus, WorkflowRunner
 def main() -> int:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=[kind.value for kind in ActionKind])
+    parser.add_argument("--url", help="HTTP or HTTPS URL for open_chrome_url")
     args = parser.parse_args()
-    requested = Action.from_fields(args.action)
+    try:
+        requested = Action.from_fields(args.action, {"url": args.url} if args.url is not None else None)
+    except ValueError as error:
+        parser.error(str(error))
     cancelled = Event()
     admission = Lock()
     with WorkflowRunner(WindowsActions()) as runner:

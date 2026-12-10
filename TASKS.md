@@ -26,18 +26,19 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | GP-T13 | GP-T05, GP-T09 | **Complete.** Persist integrations and resolve foreground Win32 app → base. Test uniqueness, reversed pairs, multiple contexts pointing to one workflow, and zero execution when no binding matches. |
 | GP-T14 | GP-T08, GP-T13 | **Complete.** Resolve combined poses and simultaneous pairs in app context. Verify a second hand can join before firing, the combined candidate starts a fresh hold, and an unbound pair suppresses its singles until only one remains. |
 | GP-T15 | GP-T11, GP-T12 | **Complete.** Deliver Workflow Editor editing, explicit manual Run with Live off, and failure feedback. Verify those paths through the visible controls and prove that manual execution shares the same worker. |
-| GP-T16 | GP-T12, GP-T14, GP-T15 | Deliver the Integrations UI and Live routing. On Windows, use one static gesture for the media example and verify app-specific versus base dispatch. Add the end-to-end regression for a bound gesture producing zero actions in safe testing. |
+| GP-T16 | GP-T12, GP-T14, GP-T15 | **Implemented, awaiting owner Live check.** Deliver the Integrations UI and Live routing. On Windows, use one static gesture for the media example and verify app-specific versus base dispatch. Add the end-to-end regression for a bound gesture producing zero actions in safe testing. |
+| GP-T21 | GP-T15 | **Implemented, awaiting owner Chrome launch check.** Save an HTTP or HTTPS URL with a workflow step and launch it in Chrome. Verify explicit Run with Live off, gesture-triggered Run, and a rejected non-web URL. |
 
 ## P2 — Cursor control
 
 | Task | Depends on | Scope and completion evidence |
 | --- | --- | --- |
-| GP-T17 | GP-T16 | Add cursor toggle, absolute mapping, tracking-loss pause, automatic recovery, one left click per hold, and free-hand workflow routing. Verify cursor actions stay gated, the stop clears the mode, and camera loss freezes movement. |
-| GP-T18 | GP-T17 | Compare raw and filtered mapping on the owner's camera. Record idle jitter, fast motion lag, edge reach, and reacquisition jumps. Record the selected mapping and settings or leave the choice open with evidence. |
+| GP-T17 | GP-T16 | **Implemented, awaiting owner webcam check.** Add cursor toggle, absolute mapping, tracking-loss pause, automatic recovery, one left click per hold, and free-hand workflow routing. Verify cursor actions stay gated, the stop clears the mode, and camera loss freezes movement. |
+| GP-T18 | GP-T17 | **Raw and smoothed modes available, awaiting owner comparison.** Compare raw and filtered mapping on the owner's camera. Record idle jitter, fast motion lag, edge reach, and reacquisition jumps. Record the selected mapping and settings or leave the choice open with evidence. |
 
 ## P3 — Chrome context follow-on
 
 | Task | Depends on | Scope and completion evidence |
 | --- | --- | --- |
-| GP-T19 | GP-T16, GP-T18 | Settle the minimal site rules, data freshness, and bridge with the owner. Record acceptance cases for unavailable site context and demonstrate an extension-to-app context message. |
-| GP-T20 | GP-T19 | Add Chrome context to the resolver and integration UI. Verify site → app → base priority, absence cases from GP-T19, and the same pose on two Chrome sites. Run the complete v1 regression and owner checklist. |
+| GP-T19 | GP-T16, GP-T18 | **Implemented, awaiting owner bridge check.** Match exact hostnames, require a fresh snapshot for the current Chrome window, and fall back when site data is unavailable. Demonstrate an extension-to-app context message. |
+| GP-T20 | GP-T19 | **Implemented, awaiting owner v1 checklist.** Verify site → app → base priority, absence cases from GP-T19, and the same pose on two Chrome sites. Run the complete v1 regression and owner checklist. |

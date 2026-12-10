@@ -39,6 +39,11 @@ class WorkflowRunner:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
+    @property
+    def busy(self) -> bool:
+        with self._lock:
+            return self._active is not None and not self._active[0].done()
+
     def start(self, workflow: Workflow) -> Future[RunResult] | None:
         """Admit one run. Return None when busy or closed, without queuing work."""
         with self._lock:

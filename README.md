@@ -17,7 +17,7 @@
 
 **GesturePC** is a Windows 11 desktop app that learns custom static hand poses from your webcam and stores the templates locally. You can record poses for either hand or both hands, check how closely a pose matches a recording, and build ordered workflows from built-in Windows actions.
 
-This README covers the rebuild. The current GitHub branch includes gesture registration, safe testing, and manual workflow runs. The local development build also includes **Integrations** and gesture-triggered **Live** workflows, pending the end-to-end Windows check.
+This README covers the rebuild. The local v1 implementation includes **Integrations**, gesture-triggered **Live** workflows, **Open URL in Chrome**, and gesture-driven cursor control. End-to-end verification on the owner's Windows desktop is pending.
 
 ## Features
 
@@ -29,7 +29,7 @@ This README covers the rebuild. The current GitHub branch includes gesture regis
 | **Workflow Editor** | Arrange actions in order, save a workflow, and run it explicitly with Live off. |
 | **Integrations** · local development | Connect one saved pose or a simultaneous left/right pair to one workflow. Optionally limit the binding to a Windows application. |
 
-The built-in workflow actions are **Minimize All Windows**, **Snap Window Left**, **Snap Window Right**, and **Media Play/Pause**. Workflows run one at a time and stop on the first failed action. **Ctrl+Alt+Shift+X** is the emergency stop.
+The built-in workflow actions are **Minimize All Windows**, **Snap Window Left**, **Snap Window Right**, **Media Play/Pause**, and **Open URL in Chrome**. Workflows run one at a time and stop on the first failed action. **Ctrl+Alt+Shift+X** is the emergency stop.
 
 ## How It Works
 
@@ -47,7 +47,7 @@ flowchart LR
 
 The matcher compares hand geometry, individual finger bends, and all ten fingertip distances per hand. At least two saved holds must support a match. Weak or ambiguous matches are rejected.
 
-The dashed path shows the Live work under verification. **Enable Live** arms gesture-triggered actions. A matching pose must be held for one second by default and released before it can fire again. An app-specific binding takes precedence over the base binding.
+The dashed path shows gesture-triggered Live operation. **Enable Live** arms gesture-triggered actions. A matching pose must be held for one second by default and released before it can fire again. Binding priority is Chrome site, foreground application, then base binding.
 
 ## Getting Started
 
@@ -86,6 +86,10 @@ Invoke-WebRequest 'https://storage.googleapis.com/mediapipe-models/hand_landmark
 
 In **Live Monitor**, click **Start Camera**. In **Gesture Registration**, select the hand, record three holds, and save the pose. Then open **Gesture Testing** and repeat the pose to see its similarity score and any rejection reason. If the wrong camera opens, relaunch with `--camera-index 1`.
 
+### Chrome workflows and site bindings
+
+The **Open URL in Chrome** action works with an installed copy of Google Chrome. To use a site hostname as a condition for running a workflow, load the bundled extension and register its local host. The steps are in the [Windows v1 checklist](TESTING.md#windows-v1-checklist).
+
 ## Tech Stack
 
 | Technology | Purpose |
@@ -109,16 +113,16 @@ GesturePC/
 │   ├── ui/               # Desktop tabs
 │   └── workflows/       # Action definitions and workflow runner
 ├── tests/                # Automated regression tests
+├── chrome-extension/     # Local Chrome hostname bridge
 └── pyproject.toml        # Package and dependency configuration
 ```
 
 ## Development Roadmap
 
 - [x] Two-hand tracking, static pose registration, and safe gesture testing.
-- [x] Workflow Editor, four Windows actions, manual runs, and emergency stop.
-- [ ] Verify gesture-triggered workflows and foreground-app bindings end to end on Windows.
-- [ ] Add and tune gesture-driven cursor movement and left click.
-- [ ] Add basic Chrome site context and run the final v1 checks.
+- [x] Workflow Editor, Windows actions including Chrome URL launching, manual runs, and emergency stop.
+- [x] Implement foreground-app and Chrome site bindings, cursor movement, and left click.
+- [ ] Verify workflows, Chrome context, and raw versus smoothed cursor movement on the owner's Windows desktop.
 
 Recognition can vary with camera angle, lighting, occlusion, and similar poses. Report misrecognition with the intended pose, the detected pose, and the similarity shown in Gesture Testing. See [TASKS.md](TASKS.md) for the full backlog and [PROGRESS.md](PROGRESS.md) for current check results.
 

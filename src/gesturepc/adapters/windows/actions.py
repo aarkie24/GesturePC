@@ -62,6 +62,11 @@ class WindowsActions:
         self._key_state.restype = ctypes.c_short
 
     def __call__(self, action: Action) -> None:
+        if action.kind is ActionKind.OPEN_CHROME_URL:
+            from gesturepc.adapters.windows.chrome import open_chrome_url
+
+            open_chrome_url(action.url)
+            return
         keys = SHORTCUTS[action.kind]
         if any(self._key_state(key) & 0x8000 for key in {*MODIFIERS, *keys}):
             raise RuntimeError("Release the active keyboard shortcut keys and try again")

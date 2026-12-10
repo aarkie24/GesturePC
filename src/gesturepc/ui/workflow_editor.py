@@ -17,6 +17,7 @@ ACTION_NAMES = {
     ActionKind.SNAP_LEFT: "Snap Window Left",
     ActionKind.SNAP_RIGHT: "Snap Window Right",
     ActionKind.MEDIA_PLAY_PAUSE: "Media Play/Pause",
+    ActionKind.OPEN_CHROME_URL: "Open URL in Chrome",
 }
 
 
@@ -38,6 +39,11 @@ class WorkflowEditor(QWidget):
         self.action_choice = QComboBox()
         for kind, label in ACTION_NAMES.items():
             self.action_choice.addItem(label, kind.value)
+        self.url = QLineEdit()
+        self.url.setPlaceholderText("https://www.example.com")
+        self.url.setAccessibleName("Chrome URL")
+        self.url.hide()
+        self.action_choice.currentIndexChanged.connect(self._action_changed)
         self.save = QPushButton("Save Workflow")
         self.run = QPushButton("Run Saved Workflow")
         self.status = QLabel()
@@ -51,6 +57,7 @@ class WorkflowEditor(QWidget):
         header.addRow("Name", self.name)
         edit = QHBoxLayout()
         edit.addWidget(self.action_choice, 1)
+        edit.addWidget(self.url, 2)
         for label, command in (("Add Step", self._add_selected), ("Move Up", lambda: self._move(-1)),
                                ("Move Down", lambda: self._move(1)), ("Remove Step", self._remove)):
             button = QPushButton(label)
@@ -91,17 +98,27 @@ class WorkflowEditor(QWidget):
             workflow = self._store.get(key)
             self.name.setText(workflow.name)
             for step in workflow.actions:
-                self._append(step.kind)
+                self._append(step)
         self.run.setEnabled(key is not None and self._future is None)
 
-    def _append(self, kind: ActionKind) -> None:
-        item = QListWidgetItem(ACTION_NAMES[kind])
-        item.setData(Qt.ItemDataRole.UserRole, kind.value)
+    @Slot()
+    def _action_changed(self) -> None:
+        self.url.setVisible(self.action_choice.currentData() == ActionKind.OPEN_CHROME_URL.value)
+
+    def _append(self, step: Action) -> None:
+        label = ACTION_NAMES[step.kind]
+        item = QListWidgetItem(f"{label}: {step.url}" if step.url else label)
+        item.setData(Qt.ItemDataRole.UserRole, step.to_fields())
         self.actions.addItem(item)
 
     @Slot()
     def _add_selected(self) -> None:
-        self._append(ActionKind(self.action_choice.currentData()))
+        kind = self.action_choice.currentData()
+        try:
+            self._append(Action.from_fields(kind, {"url": self.url.text()} if kind == ActionKind.OPEN_CHROME_URL.value else None))
+        except ValueError as error:
+            self.status.setText(str(error))
+            return
         self.actions.setCurrentRow(self.actions.count() - 1)
 
     def _move(self, offset: int) -> None:
@@ -118,7 +135,8 @@ class WorkflowEditor(QWidget):
     @Slot()
     def _save(self) -> None:
         try:
-            steps = tuple(Action.from_fields(self.actions.item(row).data(Qt.ItemDataRole.UserRole)) for row in range(self.actions.count()))
+            fields = [self.actions.item(row).data(Qt.ItemDataRole.UserRole) for row in range(self.actions.count())]
+            steps = tuple(Action.from_fields(step["type"], step["parameters"]) for step in fields)
             key = self.saved.currentData()
             workflow = self._store.create(self.name.text(), steps) if key is None else self._store.update(key, self.name.text(), steps)
         except (KeyError, ValueError, sqlite3.Error) as error:

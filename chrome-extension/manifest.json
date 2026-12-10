@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "GesturePC Site Context",
+  "version": "0.1.0",
+  "description": "Shares the active Chrome hostname with the local GesturePC application.",
+  "permissions": ["tabs", "nativeMessaging"],
+  "background": { "service_worker": "background.js" }
+}
