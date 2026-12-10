@@ -1,6 +1,7 @@
 """Validate and average three independent bursts for one saved pose."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from itertools import combinations
 
 import numpy as np
@@ -9,6 +10,14 @@ from gesturepc.gestures.features import Feature, PoseMode, similarity, unit_vect
 
 
 REGISTRATION_CUTOFF = 0.95
+
+
+@dataclass(frozen=True, eq=False)
+class GestureTemplate:
+    id: int
+    name: str
+    mode: PoseMode
+    samples: tuple[Feature, Feature, Feature]
 
 
 def validate_bursts(

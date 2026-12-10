@@ -17,7 +17,7 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 
 | Task | Depends on | Scope and completion evidence |
 | --- | --- | --- |
-| GP-T07 | GP-T06 | Add the shared static matcher and safe test view. Verify candidate scoring, rejection, and the session log. Prove zero desktop output in the safe path and repeat with a configured integration in GP-T16. |
+| GP-T07 | GP-T06 | **Complete.** Add the shared static matcher and safe test view. Verify candidate scoring, rejection, and the session log. Prove zero desktop output in the safe path and repeat with a configured integration in GP-T16. |
 | GP-T08 | GP-T07 | Implement hold and release state. Use a fake clock to prove one event per hold at the default boundary, release rearm, and reset on a lost candidate. Exercise pair arbitration with real bindings in GP-T14. |
 | GP-T09 | GP-T01 | **Complete.** Build the extensible action catalog and ordered workflow storage. Test action validation, order, and canonical duplicate rejection. |
 | GP-T10 | GP-T09 | **Complete.** Implement single-run admission, ordered dispatch, failure notification result, and cancellation using fake actions. Prove that overlapping requests never start two workflows and failure stops later steps. |

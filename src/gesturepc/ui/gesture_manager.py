@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from PySide6.QtCore import QTimer, Qt, Slot
+from PySide6.QtCore import QTimer, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QComboBox, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
@@ -19,6 +19,8 @@ MIN_SAMPLES = 3
 
 
 class GestureManager(QWidget):
+    templates_changed = Signal()
+
     def __init__(self, monitor: LiveMonitor, store: GestureStore) -> None:
         super().__init__()
         self._store = store
@@ -164,6 +166,7 @@ class GestureManager(QWidget):
         self.name.clear()
         self._reload_saved()
         self.feedback.setText(f"Saved {gesture.name}.")
+        self.templates_changed.emit()
 
     @Slot()
     def _rename_selected(self) -> None:
@@ -179,3 +182,4 @@ class GestureManager(QWidget):
                 self.feedback.setText(str(error))
                 return
             self._reload_saved()
+            self.templates_changed.emit()

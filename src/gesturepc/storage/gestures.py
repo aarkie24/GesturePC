@@ -3,14 +3,13 @@
 import json
 import sqlite3
 from contextlib import closing
-from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 
 import numpy as np
 
 from gesturepc.gestures.features import Feature, PoseMode, similarity
-from gesturepc.gestures.registration import validate_bursts
+from gesturepc.gestures.registration import GestureTemplate, validate_bursts
 
 
 FEATURE_VERSION = 1
@@ -18,14 +17,6 @@ FEATURE_VERSION = 1
 
 class DuplicateGestureError(ValueError):
     """The name or pose conflicts with a saved gesture."""
-
-
-@dataclass(frozen=True, eq=False)
-class GestureTemplate:
-    id: int
-    name: str
-    mode: PoseMode
-    samples: tuple[Feature, Feature, Feature]
 
 
 class GestureStore:

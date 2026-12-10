@@ -28,7 +28,7 @@ Earlier prototype defaults such as dynamic swipes and dragging, and examples suc
 
 ## Next step
 
-GP-T07 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
+GP-T08 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 
 ## Development evidence
 
@@ -38,6 +38,7 @@ GP-T07 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 - **GP-T04 complete.** Static features use hand-specific wrist-relative shapes. Two-hand poses also retain relative wrist placement and apparent hand scale. Three averaged bursts must all meet the approved 0.95 pairwise cosine cutoff. Five focused tests and all 33 tests passed. The default minimum of three valid frames per burst is an implementation starting point and needs real capture evaluation.
 - **GP-T05 complete.** SQLite stores three versioned templates per gesture and supports renaming. A transaction rejects duplicate names and compares samples against compatible saved gestures. The initial duplicate cutoff is configurable and defaults to the experimental `0.90`. Synthetic near-duplicate and persistence tests passed. Full suite: 36 passed. Webcam tuning remains open.
 - **GP-T06 complete.** Gesture Management shares the camera and lets the user select a hand, record, save and rename poses. The UI starts with 750 ms per burst and lets the user recapture an insufficient hold. An inconsistent set restarts all three holds. An offscreen test verified selection, recording, save, and duplicate feedback. Full suite: 37 passed.
+- **GP-T07 complete.** Gesture Registration and Gesture Testing are separate tabs. Testing has preview, similarity, rejection feedback, and a session log. The initial matcher cutoff is `0.92` with a `0.03` ambiguity margin pending real-pose calibration. Focused tests covered known, unknown and ambiguous poses plus recognition-only UI. Full suite: 39 passed.
 - **GP-T09 complete.** The four approved actions and ordered SQLite workflow definitions are implemented. Workflow name comparisons ignore surrounding whitespace and case. Canonical ordered action JSON enforces sequence uniqueness in SQLite. Focused tests passed 4 and the full suite passed 10, including reopen, editing, order, and duplicate rejection.
 - **GP-T10 complete.** The workflow runner admits one run, drops competing requests, dispatches in order, reports the first failed step, and observes cancellation between actions. The focused runner suite passed 3 tests and the full suite passed 13. Desktop effects were verified with fake actions.
 - **GP-T11 complete.** Disarmed startup, explicit arming, and global stop routing are implemented. Fake Win32 and fake action checks verify registration failure, manual Run with Live off, and emergency cancellation of either workflow source. Focused tests passed 6 and the full suite passed 19. Runtime wiring into the desktop views and physical hotkey verification remain pending.
