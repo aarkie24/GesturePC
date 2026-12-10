@@ -7,7 +7,7 @@ from itertools import combinations
 import numpy as np
 
 from gesturepc.gestures.features import Feature, PoseMode, similarity, unit_vector
-from gesturepc.gestures.pose_distance import PoseGeometry
+from gesturepc.gestures.pose_distance import PoseGeometry, fingertip_spacing_varies
 
 
 REGISTRATION_CUTOFF = 0.95
@@ -35,9 +35,8 @@ def average_burst(mode: PoseMode, burst: Sequence[Feature], *, min_samples: int 
     valid = [unit_vector(sample) for sample in burst if _usable(sample, mode.feature_size)]
     if len(valid) < min_samples:
         raise ValueError("A burst has too few valid frames")
-    geometry = [PoseGeometry.from_feature(sample) for sample in valid]
-    if any(first.conflicts_with(second) for first, second in combinations(geometry, 2)):
-        raise ValueError("Thumb and index contact changed during the hold")
+    if fingertip_spacing_varies(PoseGeometry.from_feature(sample) for sample in valid):
+        raise ValueError("Fingertip spacing changed during the hold")
     return unit_vector(np.mean(valid, axis=0))
 
 
@@ -47,9 +46,8 @@ def validate_averages(mode: PoseMode, averages: Sequence[Feature]) -> tuple[Feat
     if not all(_usable(sample, mode.feature_size) for sample in averages):
         raise ValueError("A hold contains invalid landmarks")
     normalized = tuple(unit_vector(sample) for sample in averages)
-    geometry = [PoseGeometry.from_feature(sample) for sample in normalized]
-    if any(first.conflicts_with(second) for first, second in combinations(geometry, 2)):
-        raise ValueError("Thumb and index contact differs between the three holds")
+    if fingertip_spacing_varies(PoseGeometry.from_feature(sample) for sample in normalized):
+        raise ValueError("Fingertip spacing differs between the three holds")
     for first, second in combinations(normalized, 2):
         if similarity(first, second) < REGISTRATION_CUTOFF - 1e-12:
             raise ValueError("The three holds must each match at least 95% pairwise")

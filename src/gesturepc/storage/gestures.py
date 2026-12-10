@@ -55,7 +55,7 @@ class GestureStore:
                 existing = self._decode(row)
                 reference = tuple(PoseGeometry.from_feature(sample) for sample in existing.samples)
                 comparisons = [template_comparison(sample, reference) for sample in geometry]
-                if sum(not result.contact_conflict and result.score >= self._duplicate_cutoff for result in comparisons) >= 2:
+                if sum(not result.spacing_conflict and result.score >= self._duplicate_cutoff for result in comparisons) >= 2:
                     raise DuplicateGestureError(f"Pose is too similar to '{existing.name}'")
             cursor = db.execute(
                 "INSERT INTO gestures (name, name_key, mode, feature_version, samples_json) VALUES (?, ?, ?, ?, ?)",

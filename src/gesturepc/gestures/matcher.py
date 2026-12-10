@@ -52,8 +52,8 @@ class StaticMatcher:
             rejected = []
             for gesture, samples in compatible:
                 comparison = template_comparison(geometry, samples)
-                if comparison.contact_conflict:
-                    rejected.append(PoseMatch(gesture, comparison.score, "Thumb and index contact differs"))
+                if comparison.spacing_conflict:
+                    rejected.append(PoseMatch(gesture, comparison.score, "Fingertip spacing differs"))
                 else:
                     scores.append(PoseMatch(gesture, comparison.score))
             if not scores:
