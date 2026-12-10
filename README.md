@@ -20,6 +20,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
+After preparing the model below, launch the desktop app with `.\.venv\Scripts\python.exe -m gesturepc` and click **Start Camera** in Live Monitor. The camera starts only on request.
+
 To verify the CPU tracker without opening the webcam, download Google's version 1 Float16 hand landmarker to the ignored `.models` directory and run:
 
 ```powershell

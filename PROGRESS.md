@@ -2,7 +2,7 @@
 
 ## Current baseline
 
-The `rebuild` checkout tracks `origin/rebuild` and started from the empty tree at `ae28143`. The preparation pass added eight Markdown guides. The bootstrap now provides a Python package, a command-line tracker check, and a pytest suite. The desktop UI and workflow runtime remain pending.
+The `rebuild` checkout tracks `origin/rebuild` and started from the empty tree at `ae28143`. The desktop launcher opens Live Monitor. The workflow engine and Windows controls are implemented independently of the desktop views.
 
 The authoritative decisions are in [GesturePC-Project-Decisions.md](../GesturePC-Project-Decisions.md), a workspace file outside this repository. It is available in the current `D:\projects` workspace. For a standalone clone, the confirmed requirements are carried in [PRD.md](PRD.md) and the agreed technical direction in [ARCHITECTURE.md](ARCHITECTURE.md). The source snapshot inspected had SHA-256 `D99CC5C3ECE8F10C89E39684810F7AA8864550825F8B86B406A975CD3FAE1DD6`.
 
@@ -28,12 +28,13 @@ Earlier prototype defaults such as dynamic swipes and dragging, and examples suc
 
 ## Next step
 
-GP-T03 is ready after the webcam check. Continue with the dependency order in [TASKS.md](TASKS.md).
+GP-T04 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 
 ## Development evidence
 
 - **GP-T01 complete.** Editable install in `.venv`, `pip check`, offscreen Qt startup, `gesturepc --check-tracker .models/hand_landmarker.task`, and `python -m pytest -q` passed on Windows build 26300. The suite passed 2 tests. Verified Python 3.11.9, MediaPipe 0.10.33, OpenCV 4.14.0, NumPy 2.4.6, and PySide6 Essentials 6.12.1. The CPU check processed a blank frame using the checksum-verified model. MediaPipe 0.10.35 attempted telemetry during the synthetic check. The pinned release completed the same check without that log.
 - **GP-T02 complete.** The four camera regressions passed, and the owner reported that the webcam check passed. No per-pose observations or latency numbers were shared. The full suite passed 25 tests when the owner check was recorded.
+- **GP-T03 complete.** `python -m gesturepc` opens Live Monitor in a native window with an explicit camera control, preview, hand landmarks and latency. The UI polls the pipeline's latest preview slot from a Qt timer. Three offscreen tests verified the overlay, status, launch path and camera teardown. All 28 tests passed.
 - **GP-T09 complete.** The four approved actions and ordered SQLite workflow definitions are implemented. Workflow name comparisons ignore surrounding whitespace and case. Canonical ordered action JSON enforces sequence uniqueness in SQLite. Focused tests passed 4 and the full suite passed 10, including reopen, editing, order, and duplicate rejection.
 - **GP-T10 complete.** The workflow runner admits one run, drops competing requests, dispatches in order, reports the first failed step, and observes cancellation between actions. The focused runner suite passed 3 tests and the full suite passed 13. Desktop effects were verified with fake actions.
 - **GP-T11 complete.** Disarmed startup, explicit arming, and global stop routing are implemented. Fake Win32 and fake action checks verify registration failure, manual Run with Live off, and emergency cancellation of either workflow source. Focused tests passed 6 and the full suite passed 19. Runtime wiring into the desktop views and physical hotkey verification remain pending.

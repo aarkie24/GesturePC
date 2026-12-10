@@ -10,18 +10,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-tracker", type=Path, metavar="MODEL", help="Run a CPU model smoke check")
     mode.add_argument("--inspect-camera", type=Path, metavar="MODEL", help="Show live hand observations for 30 seconds")
+    parser.add_argument("--model", type=Path, default=Path(".models/hand_landmarker.task"), help="Tracker model for the desktop window")
     parser.add_argument("--camera-index", type=int, default=0, help="OpenCV camera index for inspection")
     args = parser.parse_args(argv)
+    if args.camera_index < 0:
+        parser.error("camera index must be nonnegative")
     if args.check_tracker is None and args.inspect_camera is None:
-        parser.print_help()
-        return 0
+        from gesturepc.ui.desktop import run_desktop
+
+        return run_desktop(args.model, args.camera_index)
 
     try:
         if args.inspect_camera is not None:
             from gesturepc.camera.diagnostics import inspect_camera
 
-            if args.camera_index < 0:
-                parser.error("camera index must be nonnegative")
             inspect_camera(args.inspect_camera, args.camera_index)
         else:
             from gesturepc.camera.model import check_model
