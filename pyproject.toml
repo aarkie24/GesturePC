@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gesturepc"
+version = "0.1.0"
+description = "Local gesture-driven desktop automation for Windows 11"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "mediapipe==0.10.33",
+    "numpy>=1.26,<3",
+    "opencv-contrib-python>=4.11,<5",
+    "PySide6-Essentials>=6.8,<7",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+gesturepc = "gesturepc.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "-ra"]

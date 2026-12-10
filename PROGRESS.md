@@ -1,0 +1,35 @@
+# GesturePC Progress
+
+## Current baseline
+
+The `rebuild` checkout tracks `origin/rebuild` and started from the empty tree at `ae28143`. The preparation pass added eight Markdown guides. The bootstrap now provides a Python package, a command-line tracker check, and a pytest suite. The desktop UI and workflow runtime remain pending.
+
+The authoritative decisions are in [GesturePC-Project-Decisions.md](../GesturePC-Project-Decisions.md), a workspace file outside this repository. It is available in the current `D:\projects` workspace. For a standalone clone, the confirmed requirements are carried in [PRD.md](PRD.md) and the agreed technical direction in [ARCHITECTURE.md](ARCHITECTURE.md). The source snapshot inspected had SHA-256 `D99CC5C3ECE8F10C89E39684810F7AA8864550825F8B86B406A975CD3FAE1DD6`.
+
+## Historical inspection
+
+- `594e060`, before the rebuild branch's six legacy-file removals, held the earlier Python scripts and README. Those scripts imported OpenCV, MediaPipe, and PyAutoGUI. They represent the original gesture and desktop prototype.
+- The separate `gesturePC updated` checkout at `f2aefa5` contains the later modular Python 3.11, PySide6, SQLite, MediaPipe, and OpenCV prototype. Its dependency manifests and tests are historical references. It implemented static and dynamic gesture recognition and test UI. The app wired `live_sink=None` and had placeholder Workflow Studio and Settings tabs. Its README's broader architecture describes work that its milestone plan schedules later.
+- The prior inspection ran 89 passing tests in that legacy checkout, with no real-webcam verification. The legacy checkout had eight local edits and was inspected read-only here. Its tests and dependency pins do not establish a baseline for `rebuild`.
+
+## Decisions and design tension
+
+| Item | Established direction and remaining decision | Resolve by |
+| --- | --- | --- |
+| Registration versus runtime scores | Three burst averages must meet the approved `0.95` pairwise gate. Tune the live cutoff and duplicate cutoff separately. `0.90` for duplicates is an experimental starting point. Choose burst duration, frame quality and retake policy. | GP-T04–GP-T07 |
+| Hand arbitration | Combined gestures and pairs are in scope, with a configurable `1 second` default hold. Decide ambiguous combined-vs-pair ties and the behavior for unstable handedness or partial tracking loss before Live uses the matcher. | GP-T08, GP-T14 |
+| Manual Run versus safe recognition | Explicit manual Run can perform real actions with Live off, while safe gesture testing has zero action access. Keep the entry points separate. Decide how the UI handles switching into safe testing while a run is already active. | GP-T15–GP-T16 |
+| Cursor resume and role assignment | The pinch toggles persistent mode and tracking loss freezes movement. Resume automatically after qualifying reacquisition. Confirm which hand controls the cursor, whether reacquisition requires the control pose, click hold timing, and smoothing settings. | GP-T17–GP-T18 |
+| Emergency stop | Global stop and its effect are decided. Choose the hotkey and registration-failure behavior before enabling real desktop actions. | GP-T11 |
+| Chrome fallback | App-level bindings come first. Site → app → base precedence is decided for known context. Decide host/path granularity, stale or missing site treatment, and the bridge before enabling site-based execution. | GP-T19 |
+| Runtime and performance | Stack and target hardware are decided. Select supported versions and a model in bootstrap. Measure latency, resource use, and recognition errors before asking for numeric release targets. Old benchmark targets and package pins are historical. | GP-T01–GP-T02, GP-T18 |
+
+Earlier prototype defaults such as dynamic swipes and dragging, and examples such as opening YouTube or the college portal, were superseded by the narrower v1 scope in [PRD.md](PRD.md). The archived plans' execution claims and numeric targets apply to historical design work.
+
+## Next step
+
+Implement GP-T02 and collect the owner's webcam checks. See [TESTING.md](TESTING.md) for the required hardware evidence.
+
+## Development evidence
+
+- **GP-T01 complete.** Editable install in `.venv`, `pip check`, offscreen Qt startup, `gesturepc --check-tracker .models/hand_landmarker.task`, and `python -m pytest -q` passed on Windows build 26300. The suite passed 2 tests. Verified Python 3.11.9, MediaPipe 0.10.33, OpenCV 4.14.0, NumPy 2.4.6, and PySide6 Essentials 6.12.1. The CPU check processed a blank frame using the checksum-verified model. MediaPipe 0.10.35 attempted telemetry during the synthetic check. The pinned release completed the same check without that log.

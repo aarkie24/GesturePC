@@ -1,0 +1,43 @@
+# GesturePC Development Backlog
+
+Items without a status are **Open**. Follow dependency order. Within each milestone, take the first authorized task whose dependencies are complete. Each task also requires the regression and review steps in [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md). Product IDs refer to [PRD.md](PRD.md).
+
+## P0 — Camera and registration
+
+| Task | Depends on | Scope and completion evidence |
+| --- | --- | --- |
+| GP-T01 | — | **Complete.** Bootstrap Python packaging and pytest. Verify compatible runtime, CPU tracker and model versions on Windows 11, document the chosen setup and entry point, and run the first deterministic smoke test. |
+| GP-T02 | GP-T01 | Define landmark observations and deliver two-hand capture with bounded buffering. Fake source tests verify timing, shutdown, and recovery. The owner records results for the manual camera cases in GP-01. |
+| GP-T03 | GP-T02 | Deliver the Live Monitor preview and landmark overlay. Offscreen UI coverage verifies preview and status updates from a fake source and clean teardown. |
+| GP-T04 | GP-T02 | Implement static feature extraction and three-burst validation. Test handedness, inter-hand geometry, invalid frames, and GP-02's cutoff boundary. Record validation evidence for any experimental thresholds. |
+| GP-T05 | GP-T04 | Persist and manage gesture templates. Tests prove persistence across reopen and reject duplicate names and compatible near-duplicates. |
+| GP-T06 | GP-T03, GP-T05 | Connect Gesture Management recording to the preview and registration service. Verify the handedness selector, three-burst flow, save, and rejection feedback with a fake tracker. |
+
+## P1 — Safe recognition and Windows workflows
+
+| Task | Depends on | Scope and completion evidence |
+| --- | --- | --- |
+| GP-T07 | GP-T06 | Add the shared static matcher and safe test view. Verify candidate scoring, rejection, and the session log. Prove zero desktop output in the safe path and repeat with a configured integration in GP-T16. |
+| GP-T08 | GP-T07 | Implement hold and release state. Use a fake clock to prove one event per hold at the default boundary, release rearm, and reset on a lost candidate. Exercise pair arbitration with real bindings in GP-T14. |
+| GP-T09 | GP-T01 | Build the extensible action catalog and ordered workflow storage. Test action validation, order, and canonical duplicate rejection. |
+| GP-T10 | GP-T09 | Implement single-run admission, ordered dispatch, failure notification result, and cancellation using fake actions. Prove that overlapping requests never start two workflows and failure stops later steps. |
+| GP-T11 | GP-T10 | Implement disarmed startup, explicit arm/disarm, and global stop handling. Verify cancellation of a manual or live run and that stop blocks new desktop actions. Repeat with the cursor in GP-T17. |
+| GP-T12 | GP-T11 | Add the Win32 action adapter for the approved catalog. Verify dispatch requests with fakes and exercise all four actions with the owner on Windows. |
+| GP-T13 | GP-T05, GP-T09 | Persist integrations and resolve foreground Win32 app → base. Test uniqueness, reversed pairs, multiple contexts pointing to one workflow, and zero execution when no binding matches. |
+| GP-T14 | GP-T08, GP-T13 | Resolve combined poses and simultaneous pairs in app context. Verify a second hand can join before firing, the combined candidate starts a fresh hold, and an unbound pair suppresses its singles until only one remains. |
+| GP-T15 | GP-T11, GP-T12 | Deliver Workflow Management editing, explicit manual Run with Live off, and failure feedback. Verify those paths through the visible controls and prove that manual execution shares the same worker. |
+| GP-T16 | GP-T12, GP-T14, GP-T15 | Deliver the Integrations UI and Live routing. On Windows, use one static gesture for the media example and verify app-specific versus base dispatch. Add the end-to-end regression for a bound gesture producing zero actions in safe testing. |
+
+## P2 — Cursor control
+
+| Task | Depends on | Scope and completion evidence |
+| --- | --- | --- |
+| GP-T17 | GP-T16 | Add cursor toggle, absolute mapping, tracking-loss pause, automatic recovery, one left click per hold, and free-hand workflow routing. Verify cursor actions stay gated, the stop clears the mode, and camera loss freezes movement. |
+| GP-T18 | GP-T17 | Compare raw and filtered mapping on the owner's camera. Record idle jitter, fast motion lag, edge reach, and reacquisition jumps. Record the selected mapping and settings or leave the choice open with evidence. |
+
+## P3 — Chrome context follow-on
+
+| Task | Depends on | Scope and completion evidence |
+| --- | --- | --- |
+| GP-T19 | GP-T16, GP-T18 | Settle the minimal site rules, data freshness, and bridge with the owner. Record acceptance cases for unavailable site context and demonstrate an extension-to-app context message. |
+| GP-T20 | GP-T19 | Add Chrome context to the resolver and integration UI. Verify site → app → base priority, absence cases from GP-T19, and the same pose on two Chrome sites. Run the complete v1 regression and owner checklist. |
