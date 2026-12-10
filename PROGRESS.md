@@ -28,7 +28,7 @@ Earlier prototype defaults such as dynamic swipes and dragging, and examples suc
 
 ## Next step
 
-GP-T13 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
+GP-T14 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 
 ## Development evidence
 
@@ -44,3 +44,4 @@ GP-T13 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 - **GP-T10 complete.** The workflow runner admits one run, drops competing requests, dispatches in order, reports the first failed step, and observes cancellation between actions. The focused runner suite passed 3 tests and the full suite passed 13. Desktop effects were verified with fake actions.
 - **GP-T11 complete.** Disarmed startup, explicit arming, and global stop routing are implemented. Fake Win32 and fake action checks verify registration failure, manual Run with Live off, and emergency cancellation of either workflow source. Focused tests passed 6 and the full suite passed 19. Runtime wiring into the desktop views and physical hotkey verification remain pending.
 - **GP-T12 complete.** The owner reported that the Windows action and emergency-stop check passed. Six focused regressions and all 25 tests passed, covering key sequences, input structure size, and recovery from a partial send.
+- **GP-T13 complete.** SQLite enforces unique gesture/context bindings and unordered left/right pairs. Foreground context uses the normalized executable path. Exact app matches precede base bindings. Three focused tests verified persistence, precedence and Win32 handle cleanup. Full suite: 44 passed.
