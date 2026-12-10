@@ -10,7 +10,7 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | GP-T02 | GP-T01 | **Complete.** Define landmark observations and deliver two-hand capture with bounded buffering. Fake source tests verify timing, shutdown, and recovery. The owner confirmed the webcam check passed. |
 | GP-T03 | GP-T02 | **Complete.** Deliver the Live Monitor preview and landmark overlay. Offscreen UI coverage verifies preview and status updates from a fake source and clean teardown. |
 | GP-T04 | GP-T02 | **Complete.** Implement static feature extraction and three-burst validation. Test handedness, inter-hand geometry, invalid frames, and GP-02's cutoff boundary. Record validation evidence for any experimental thresholds. |
-| GP-T05 | GP-T04 | Persist and manage gesture templates. Tests prove persistence across reopen and reject duplicate names and compatible near-duplicates. |
+| GP-T05 | GP-T04 | **Complete.** Persist and manage gesture templates. Tests prove persistence across reopen and reject duplicate names and compatible near-duplicates. |
 | GP-T06 | GP-T03, GP-T05 | Connect Gesture Management recording to the preview and registration service. Verify the handedness selector, three-burst flow, save, and rejection feedback with a fake tracker. |
 
 ## P1 — Safe recognition and Windows workflows
