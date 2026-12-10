@@ -28,6 +28,23 @@ Replace the placeholder with the task's relevant tests. Use the configured Pytho
 
 ## Owner checks on Windows 11
 
+For GP-T02, the owner can run the 30-second probe from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m gesturepc --inspect-camera .models/hand_landmarker.task
+```
+
+For GP-T12, run the following one at a time. Focus a normal test window before the snap checks and have a media player session available for play/pause. During one run, press `Ctrl+Alt+Shift+X` within the five-second delay and verify that the action is cancelled before dispatch.
+
+```powershell
+.\.venv\Scripts\python.exe -m gesturepc.adapters.windows.verify minimize_all
+.\.venv\Scripts\python.exe -m gesturepc.adapters.windows.verify snap_left
+.\.venv\Scripts\python.exe -m gesturepc.adapters.windows.verify snap_right
+.\.venv\Scripts\python.exe -m gesturepc.adapters.windows.verify media_play_pause
+```
+
+As later milestones land, use the full checklist:
+
 1. Exercise left and right single-hand poses, a combined heart, a simultaneous independent pair, angled and crossed hands, and brief occlusion. Include ordinary movement and deliberate near-misses. Record runs, false triggers, misses, and any delays.
 2. Run each built-in action through Workflow Management with Live off. Verify media play/pause from Live, the app-specific/base selection, and the emergency stop during a multi-step run. Confirm the safe view only reports detections.
 3. Check cursor jitter at rest, movement lag, edge reach, click rearm, loss and automatic recovery, and a workflow gesture made with the free hand. Compare raw and filtered motion.
