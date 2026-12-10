@@ -2,9 +2,13 @@
 
 Control your Windows desktop with hand poses you record yourself. The same pose can pause music anywhere, snap a window in one app, or open a different workflow on a particular Chrome site. GesturePC tracks your hands locally through a webcam and starts with **Live off**.
 
-**Windows 11** · **Python 3.11** · **PySide6 / QML** · **MediaPipe** · **SQLite**
+![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=flat-square)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![PySide6 / QML](https://img.shields.io/badge/PySide6-QML-287B53?style=flat-square&logo=qt&logoColor=white)
+![MediaPipe](https://img.shields.io/badge/MediaPipe-087F8C?style=flat-square&logo=mediapipe&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-315C80?style=flat-square&logo=sqlite&logoColor=white)
 
-[Quick start](#quick-start) · [Try a gesture](#try-a-gesture) · [Cursor control](#cursor-control) · [Project status](#project-status)
+[Quick start](#quick-start) · [Try a gesture](#try-a-gesture) · [How it works](#how-it-works) · [Cursor control](#cursor-control) · [Project status](#project-status)
 
 ## Quick start
 
@@ -40,6 +44,24 @@ Launch the desktop UI from the repository root with this command on each visit. 
 5. In **Integrations**, select your pose, choose **No context**, and link the saved workflow. Return to **Live Monitor**, select **Enable Live**, and hold the pose for one second. Release it before triggering it again.
 
 **Emergency stop:** Press **Ctrl+Alt+Shift+X** to disarm Live and cancel remaining workflow steps. Leaving Live Monitor also disarms gesture-triggered automation.
+
+## How it works
+
+```mermaid
+flowchart TD
+    camera["Webcam"] --> tracker["MediaPipe hand landmarks"]
+    tracker --> matcher["Static pose matcher"]
+    poses[("Saved poses")] --> matcher
+    matcher --> testing["Testing Studio<br/>Scores and tracking only"]
+    matcher -->|Live enabled| live["Live Monitor"]
+    live --> cursor["Cursor control<br/>Move pointer or click"]
+    live --> binding["Resolve gesture binding<br/>Chrome site → Windows app → base"]
+    binding -->|Stable hold| runner["Workflow runner"]
+    manual["Workflow Studio"] -->|Run saved| runner
+    runner --> actions["Windows actions in order"]
+```
+
+Changing the foreground app or Chrome site restarts the workflow hold. Cursor clicks have their own timing and fire on recognition.
 
 ## Workflows and context
 
