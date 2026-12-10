@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from gesturepc.camera.pipeline import PreviewFrame
 from gesturepc.gestures.features import Feature, PoseMode, extract_pose
-from gesturepc.gestures.registration import validate_bursts
+from gesturepc.gestures.registration import average_burst, validate_averages
 from gesturepc.storage.gestures import GestureStore
 from gesturepc.ui.monitor import CameraPreview, LiveMonitor
 
@@ -24,7 +24,7 @@ class GestureManager(QWidget):
     def __init__(self, monitor: LiveMonitor, store: GestureStore) -> None:
         super().__init__()
         self._store = store
-        self._bursts: list[list[Feature]] = []
+        self._bursts: list[Feature] = []
         self._capture: list[Feature] | None = None
         self._templates: tuple[Feature, Feature, Feature] | None = None
         self._timer = QTimer(self, singleShot=True, interval=BURST_MS)
@@ -124,7 +124,14 @@ class GestureManager(QWidget):
             self.record.setEnabled(True)
             self.feedback.setText("Too few valid frames. Check the camera and hand selection, then try this hold again.")
             return
-        self._bursts.append(capture)
+        try:
+            average = average_burst(self._mode, capture, min_samples=MIN_SAMPLES)
+        except ValueError as error:
+            self.pose_mode.setEnabled(not self._bursts)
+            self.record.setEnabled(True)
+            self.feedback.setText(f"{error}. Try this hold again.")
+            return
+        self._bursts.append(average)
         if len(self._bursts) < 3:
             self.record.setEnabled(True)
             self.record.setText(f"Record Hold {len(self._bursts) + 1} of 3")
@@ -132,7 +139,7 @@ class GestureManager(QWidget):
             return
 
         try:
-            self._templates = validate_bursts(self._mode, self._bursts, min_samples=MIN_SAMPLES)
+            self._templates = validate_averages(self._mode, self._bursts)
         except ValueError as error:
             self._clear_capture()
             self.feedback.setText(f"{error}. Record three new holds.")

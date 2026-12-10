@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from gesturepc.camera.pipeline import HandLandmarks
-from gesturepc.gestures.features import PoseMode, extract_pose, similarity
+from gesturepc.gestures.features import PoseMode, extract_pose
+from gesturepc.gestures.pose_distance import PoseGeometry, template_comparison
 from gesturepc.gestures.registration import GestureTemplate
 
 
@@ -19,6 +20,8 @@ class StaticMatcher:
     def __init__(self, *, cutoff: float = 0.92, margin: float = 0.03) -> None:
         self._cutoff = cutoff
         self._margin = margin
+        self._cached_templates: tuple[GestureTemplate, ...] = ()
+        self._geometry_by_mode: dict[PoseMode, list[tuple[GestureTemplate, tuple[PoseGeometry, ...]]]] = {}
 
     def recognize(
         self,
@@ -28,19 +31,35 @@ class StaticMatcher:
         templates: Iterable[GestureTemplate],
     ) -> tuple[PoseMatch, ...]:
         candidates = tuple(templates)
+        if candidates != self._cached_templates:
+            self._geometry_by_mode = {mode: [] for mode in PoseMode}
+            for gesture in candidates:
+                geometry = tuple(PoseGeometry.from_feature(sample) for sample in gesture.samples)
+                self._geometry_by_mode[gesture.mode].append((gesture, geometry))
+            self._cached_templates = candidates
         results = []
         for mode in PoseMode:
-            compatible = [gesture for gesture in candidates if gesture.mode is mode]
+            compatible = self._geometry_by_mode.get(mode, ())
             if not compatible:
                 continue
             try:
-                feature = extract_pose(hands, mode, width, height)
+                geometry = PoseGeometry.from_feature(extract_pose(hands, mode, width, height))
             except ValueError:
                 continue
-            scores = sorted(
-                (PoseMatch(gesture, max(similarity(feature, sample) for sample in gesture.samples)) for gesture in compatible),
-                key=lambda match: (-match.score, match.gesture.id),
-            )
+            if geometry.bends is None:
+                continue
+            scores = []
+            rejected = []
+            for gesture, samples in compatible:
+                comparison = template_comparison(geometry, samples)
+                if comparison.contact_conflict:
+                    rejected.append(PoseMatch(gesture, comparison.score, "Thumb and index contact differs"))
+                else:
+                    scores.append(PoseMatch(gesture, comparison.score))
+            if not scores:
+                results.append(max(rejected, key=lambda match: (match.score, -match.gesture.id)))
+                continue
+            scores.sort(key=lambda match: (-match.score, match.gesture.id))
             best = scores[0]
             if best.score < self._cutoff:
                 best = PoseMatch(best.gesture, best.score, "Below match threshold")

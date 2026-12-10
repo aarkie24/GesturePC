@@ -3,13 +3,13 @@
 import json
 import sqlite3
 from contextlib import closing
-from itertools import product
 from pathlib import Path
 
 import numpy as np
 
-from gesturepc.gestures.features import Feature, PoseMode, similarity
-from gesturepc.gestures.registration import GestureTemplate, validate_bursts
+from gesturepc.gestures.features import Feature, PoseMode
+from gesturepc.gestures.pose_distance import PoseGeometry, template_comparison
+from gesturepc.gestures.registration import GestureTemplate, validate_averages
 
 
 FEATURE_VERSION = 1
@@ -41,7 +41,8 @@ class GestureStore:
 
     def create(self, name: str, mode: PoseMode, samples: tuple[Feature, Feature, Feature]) -> GestureTemplate:
         name = self._clean_name(name)
-        samples = validate_bursts(mode, tuple((sample,) for sample in samples), min_samples=1)
+        samples = validate_averages(mode, samples)
+        geometry = tuple(PoseGeometry.from_feature(sample) for sample in samples)
         encoded = json.dumps([sample.tolist() for sample in samples], separators=(",", ":"), allow_nan=False)
         with closing(sqlite3.connect(self._database)) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -52,7 +53,9 @@ class GestureStore:
             )
             for row in compatible:
                 existing = self._decode(row)
-                if any(similarity(first, second) >= self._duplicate_cutoff for first, second in product(samples, existing.samples)):
+                reference = tuple(PoseGeometry.from_feature(sample) for sample in existing.samples)
+                comparisons = [template_comparison(sample, reference) for sample in geometry]
+                if sum(not result.contact_conflict and result.score >= self._duplicate_cutoff for result in comparisons) >= 2:
                     raise DuplicateGestureError(f"Pose is too similar to '{existing.name}'")
             cursor = db.execute(
                 "INSERT INTO gestures (name, name_key, mode, feature_version, samples_json) VALUES (?, ?, ?, ?, ?)",

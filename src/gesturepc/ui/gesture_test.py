@@ -76,7 +76,9 @@ class GestureTest(QWidget):
                     self.log.addItem(f"{datetime.now():%H:%M:%S}  {label}")
                     self.log.scrollToBottom()
         self._shown = current
-        self.result.setText("\n".join(lines) or "No gesture detected")
+        if not current:
+            lines.insert(0, "No gesture detected")
+        self.result.setText("\n".join(lines))
 
     def hideEvent(self, event) -> None:
         self._shown.clear()

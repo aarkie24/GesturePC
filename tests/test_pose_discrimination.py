@@ -1,9 +1,11 @@
 import numpy as np
+import pytest
 
 from gesturepc.camera.pipeline import HandLandmarks
 from gesturepc.gestures.features import PoseMode, extract_pose, similarity
 from gesturepc.gestures.matcher import StaticMatcher
-from gesturepc.gestures.registration import REGISTRATION_CUTOFF, validate_bursts
+from gesturepc.gestures.pose_distance import PoseGeometry, template_comparison
+from gesturepc.gestures.registration import REGISTRATION_CUTOFF, average_burst, validate_bursts
 from gesturepc.storage.gestures import GestureStore
 
 
@@ -44,3 +46,57 @@ def test_preexisting_fist_does_not_block_open_palm_or_match_it(tmp_path):
     (fist_match,) = StaticMatcher().recognize((hand(110),), 640, 480, store.list_all())
     assert open_match.gesture.id == added.id and open_match.rejection is None
     assert fist_match.gesture.id == original.id and fist_match.rejection is None
+
+
+def open_palm_and_ok(gap_fraction=0.18):
+    points = np.array(hand(0).image_points)
+    points[2:5, 0] -= np.arange(1, 4) * 0.017
+    palm = tuple(map(tuple, points))
+    midpoint = (points[4] + points[8]) / 2
+    for middle, tip in ((3, 4), (7, 8)):
+        points[tip] = (1 - gap_fraction) * midpoint + gap_fraction * points[tip]
+        points[middle] = 0.45 * midpoint + 0.55 * points[middle]
+    okay = tuple(map(tuple, points))
+    return HandLandmarks("Right", 0.95, palm, palm), HandLandmarks("Right", 0.95, okay, okay)
+
+
+def test_ok_is_unknown_until_saved_and_matches_neither_a_palm_nor_a_fist(tmp_path):
+    mode = PoseMode.RIGHT
+    palm, okay = open_palm_and_ok()
+    _, okay_variant = open_palm_and_ok(0.24)
+
+    def feature(pose):
+        return extract_pose((pose,), mode, 640, 480)
+
+    palm_shape, ok_shape = feature(palm), feature(okay)
+    assert similarity(palm_shape, ok_shape) >= 0.92  # Old live matcher accepted this.
+    assert PoseGeometry.from_feature(palm_shape).compare(PoseGeometry.from_feature(ok_shape)).contact_conflict
+
+    store = GestureStore(tmp_path / "poses.sqlite")
+    saved_palm = store.create("Palm", mode, (palm_shape,) * 3)
+    fist = hand(110)
+    saved_fist = store.create("Fist", mode, (feature(fist),) * 3)
+    matcher = StaticMatcher()
+    (unregistered,) = matcher.recognize((okay,), 640, 480, store.list_all())
+    assert unregistered.rejection is not None
+
+    sample = validate_bursts(mode, [[ok_shape] * 3, [feature(okay_variant)] * 3, [ok_shape] * 3])
+    saved_okay = store.create("OK", mode, sample)
+    for pose, expected in ((okay, saved_okay), (okay_variant, saved_okay), (palm, saved_palm), (fist, saved_fist)):
+        (result,) = matcher.recognize((pose,), 640, 480, store.list_all())
+        assert result.rejection is None and result.gesture.id == expected.id
+
+
+def test_registration_rejects_mixed_contact_and_one_noisy_template_cannot_support_a_match():
+    mode = PoseMode.RIGHT
+    palm, okay = open_palm_and_ok()
+    palm_shape, ok_shape = (extract_pose((pose,), mode, 640, 480) for pose in (palm, okay))
+    with pytest.raises(ValueError, match="contact changed"):
+        average_burst(mode, [palm_shape, ok_shape, palm_shape])
+    with pytest.raises(ValueError, match="contact differs between"):
+        validate_bursts(mode, [[palm_shape] * 3, [ok_shape] * 3, [palm_shape] * 3])
+
+    good = PoseGeometry.from_feature(ok_shape)
+    noisy = PoseGeometry.from_feature(palm_shape)
+    assert template_comparison(good, (good, noisy, noisy)).contact_conflict
+    assert not template_comparison(good, (good, good, noisy)).contact_conflict
