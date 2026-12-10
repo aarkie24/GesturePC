@@ -28,8 +28,10 @@ Earlier prototype defaults such as dynamic swipes and dragging, and examples suc
 
 ## Next step
 
-Implement GP-T02 and collect the owner's webcam checks. See [TESTING.md](TESTING.md) for the required hardware evidence.
+GP-T02 awaits the owner's webcam checks. Work that depends on GP-T02 stays open. Continue independent workflow tasks whose dependencies are satisfied.
 
 ## Development evidence
 
 - **GP-T01 complete.** Editable install in `.venv`, `pip check`, offscreen Qt startup, `gesturepc --check-tracker .models/hand_landmarker.task`, and `python -m pytest -q` passed on Windows build 26300. The suite passed 2 tests. Verified Python 3.11.9, MediaPipe 0.10.33, OpenCV 4.14.0, NumPy 2.4.6, and PySide6 Essentials 6.12.1. The CPU check processed a blank frame using the checksum-verified model. MediaPipe 0.10.35 attempted telemetry during the synthetic check. The pinned release completed the same check without that log.
+- **GP-T02 in progress.** `python -m pytest -q tests/test_camera_pipeline.py` passed 4 tests and the full suite passed 6. The owner-run command is `.\.venv\Scripts\python.exe -m gesturepc --inspect-camera .models/hand_landmarker.task`. Share the reported hand labels and latency along with observations for angled, overlapping or crossed, and briefly occluded hands. Webcam performance is unverified until then.
+- **GP-T09 complete.** The four approved actions and ordered SQLite workflow definitions are implemented. Workflow name comparisons ignore surrounding whitespace and case. Canonical ordered action JSON enforces sequence uniqueness in SQLite. Focused tests passed 4 and the full suite passed 10, including reopen, editing, order, and duplicate rejection.

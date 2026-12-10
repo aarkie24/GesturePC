@@ -7,7 +7,7 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | Task | Depends on | Scope and completion evidence |
 | --- | --- | --- |
 | GP-T01 | — | **Complete.** Bootstrap Python packaging and pytest. Verify compatible runtime, CPU tracker and model versions on Windows 11, document the chosen setup and entry point, and run the first deterministic smoke test. |
-| GP-T02 | GP-T01 | Define landmark observations and deliver two-hand capture with bounded buffering. Fake source tests verify timing, shutdown, and recovery. The owner records results for the manual camera cases in GP-01. |
+| GP-T02 | GP-T01 | **Awaiting owner webcam check.** Define landmark observations and deliver two-hand capture with bounded buffering. Fake source tests verify timing, shutdown, and recovery. The owner records results for the manual camera cases in GP-01. |
 | GP-T03 | GP-T02 | Deliver the Live Monitor preview and landmark overlay. Offscreen UI coverage verifies preview and status updates from a fake source and clean teardown. |
 | GP-T04 | GP-T02 | Implement static feature extraction and three-burst validation. Test handedness, inter-hand geometry, invalid frames, and GP-02's cutoff boundary. Record validation evidence for any experimental thresholds. |
 | GP-T05 | GP-T04 | Persist and manage gesture templates. Tests prove persistence across reopen and reject duplicate names and compatible near-duplicates. |
@@ -19,7 +19,7 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | --- | --- | --- |
 | GP-T07 | GP-T06 | Add the shared static matcher and safe test view. Verify candidate scoring, rejection, and the session log. Prove zero desktop output in the safe path and repeat with a configured integration in GP-T16. |
 | GP-T08 | GP-T07 | Implement hold and release state. Use a fake clock to prove one event per hold at the default boundary, release rearm, and reset on a lost candidate. Exercise pair arbitration with real bindings in GP-T14. |
-| GP-T09 | GP-T01 | Build the extensible action catalog and ordered workflow storage. Test action validation, order, and canonical duplicate rejection. |
+| GP-T09 | GP-T01 | **Complete.** Build the extensible action catalog and ordered workflow storage. Test action validation, order, and canonical duplicate rejection. |
 | GP-T10 | GP-T09 | Implement single-run admission, ordered dispatch, failure notification result, and cancellation using fake actions. Prove that overlapping requests never start two workflows and failure stops later steps. |
 | GP-T11 | GP-T10 | Implement disarmed startup, explicit arm/disarm, and global stop handling. Verify cancellation of a manual or live run and that stop blocks new desktop actions. Repeat with the cursor in GP-T17. |
 | GP-T12 | GP-T11 | Add the Win32 action adapter for the approved catalog. Verify dispatch requests with fakes and exercise all four actions with the owner on Windows. |
