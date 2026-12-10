@@ -25,11 +25,11 @@ This README covers the rebuild. The local v1 implementation includes **Integrati
 | --- | --- |
 | **Live Monitor** | Start or stop the camera and view up to two hands, landmarks, and tracking latency. |
 | **Gesture Registration** | Choose Left hand, Right hand, or Both hands. Record three consistent holds, then name and save the pose. |
-| **Gesture Testing** | Check recognized poses, similarity, rejection feedback, and the session log in a recognition-only view. |
-| **Workflow Editor** | Arrange actions in order, save a workflow, and run it explicitly with Live off. |
-| **Integrations** · local development | Connect one saved pose or a simultaneous left/right pair to one workflow. Optionally limit the binding to a Windows application. |
+| **Testing Studio** | Inspect live camera tracking, candidate scores, rejection reasons, latency, and a 10-second score graph with workflows disabled. |
+| **Workflow Studio** | Drag action cards into order, save a workflow, and run it explicitly with Live off. |
+| **Integrations** | Connect one saved pose or a simultaneous left/right pair to a workflow. Optionally match a Windows application or a Chrome hostname. |
 
-The built-in workflow actions are **Minimize All Windows**, **Snap Window Left**, **Snap Window Right**, **Media Play/Pause**, and **Open URL in Chrome**. Workflows run one at a time and stop on the first failed action. **Ctrl+Alt+Shift+X** is the emergency stop.
+The built-in workflow actions are **Minimize All Windows**, **Snap Window Left**, **Snap Window Right**, **Media Play/Pause**, **Open URL in Chrome**, and **Launch App**. In **Launch App**, search installed Windows apps by name or choose **EXE file** to browse to a game or desktop app. Workflows run one at a time and stop on the first failed action. **Ctrl+Alt+Shift+X** is the emergency stop.
 
 ## How It Works
 
@@ -37,11 +37,11 @@ The built-in workflow actions are **Minimize All Windows**, **Snap Window Left**
 flowchart LR
     Camera[Webcam] --> Landmarks[MediaPipe hand landmarks]
     Landmarks --> Matcher[Static pose matcher]
-    Matcher --> Testing[Gesture Testing]
+    Matcher --> Testing[Testing Studio]
     Matcher -.-> Hold[Live pose hold]
     Hold -.-> Context[Foreground app or base binding]
     Context -.-> Runner[Workflow runner]
-    Editor[Workflow Editor] --> Runner
+    Editor[Workflow Studio] --> Runner
     Runner --> Windows[Windows actions]
 ```
 
@@ -84,7 +84,7 @@ Invoke-WebRequest 'https://storage.googleapis.com/mediapipe-models/hand_landmark
 .\.venv\Scripts\python.exe -m gesturepc
 ```
 
-In **Live Monitor**, click **Start Camera**. In **Gesture Registration**, select the hand, record three holds, and save the pose. Then open **Gesture Testing** and repeat the pose to see its similarity score and any rejection reason. If the wrong camera opens, relaunch with `--camera-index 1`.
+In **Live Monitor**, click **Start camera**. In **Gesture Studio**, select the hand, record three holds, and save the pose. Then open **Testing Studio** and repeat the pose to see its similarity score and any rejection reason. Open **Settings** in the sidebar footer to configure cursor poses or smoothing. If the wrong camera opens, relaunch with `--camera-index 1`.
 
 ### Chrome workflows and site bindings
 
@@ -94,7 +94,7 @@ The **Open URL in Chrome** action works with an installed copy of Google Chrome.
 
 | Technology | Purpose |
 | --- | --- |
-| Python and PySide6 | Application logic and native desktop interface |
+| Python and PySide6 | Application logic and native desktop interface, with QML workspace views and navigation |
 | OpenCV and MediaPipe Tasks | Camera capture and hand landmark tracking |
 | NumPy | Static pose features and comparisons |
 | SQLite | Local gestures, workflows, and bindings |
@@ -120,11 +120,11 @@ GesturePC/
 ## Development Roadmap
 
 - [x] Two-hand tracking, static pose registration, and safe gesture testing.
-- [x] Workflow Editor, Windows actions including Chrome URL launching, manual runs, and emergency stop.
+- [x] Workflow Studio, Windows actions including Chrome URL launching, manual runs, and emergency stop.
 - [x] Implement foreground-app and Chrome site bindings, cursor movement, and left click.
 - [ ] Verify workflows, Chrome context, and raw versus smoothed cursor movement on the owner's Windows desktop.
 
-Recognition can vary with camera angle, lighting, occlusion, and similar poses. Report misrecognition with the intended pose, the detected pose, and the similarity shown in Gesture Testing. See [TASKS.md](TASKS.md) for the full backlog and [PROGRESS.md](PROGRESS.md) for current check results.
+Recognition can vary with camera angle, lighting, occlusion, and similar poses. Report misrecognition with the intended pose, the detected pose, and the similarity shown in Testing Studio. See [TASKS.md](TASKS.md) for the full backlog and [PROGRESS.md](PROGRESS.md) for current check results.
 
 ## Testing and Documentation
 

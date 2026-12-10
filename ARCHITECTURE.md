@@ -15,6 +15,7 @@ gesture PC/
 │   └── gesturepc/
 │       ├── app.py               # Desktop entry point and dependency wiring
 │       ├── ui/                  # PySide6 views and signal bridges
+│       │   └── qml/             # QML views, sidebar, and shared theme
 │       ├── camera/              # Frame capture and MediaPipe hand tracking
 │       ├── gestures/            # Features, registration, matching, and trigger arbitration
 │       ├── context/             # Foreground-app and Chrome context contracts
@@ -34,6 +35,20 @@ gesture PC/
 ```
 
 The existing Markdown guides stay at the repository root. Add the proposed paths as their tasks need them. The Chrome extension and its desktop adapter belong to the Chrome milestone after foreground-app bindings work.
+
+## QML desktop implementation
+
+`ui/shell.py` embeds the QML sidebar beside the existing PySide6 Widgets pages. `ui/monitor.py` exposes camera and runtime state to the QML Live Monitor and provides the latest composited preview through a `QQuickImageProvider`. The camera pipeline stays on its worker thread. `ui/desktop.py` connects the screen to the existing matcher, context adapters, and workflow runner. Activity is held in memory for the current session.
+
+`ui/gesture_manager.py` connects Gesture Studio to the existing registration logic and `GestureStore`. The QML camera views use separate image providers backed by the same latest frame. Library thumbnails are drawn from saved pose features.
+
+`ui/workflow_editor.py` owns the in-memory workflow draft, saves ordered actions to `WorkflowStore`, and sends explicit saved-workflow runs to `RuntimeController`. QML handles card dragging and parameter entry. The existing Windows app picker handles installed app search and EXE browsing.
+
+`ui/integration_editor.py` exposes saved poses, workflows, and bindings to QML. The QML form collects one trigger, an optional context, and a workflow. `IntegrationStore` validates and persists the binding and resolves runtime precedence.
+
+`ui/gesture_test.py` uses the shared matcher with its diagnostic mode enabled. That mode reports alternative candidates alongside the regular recognition decision. The chart samples scores by camera timestamp and keeps ten seconds of history in memory. Testing Studio receives camera and recognition data only. The desktop disarms Live and requests cancellation of any running workflow on entry.
+
+`ui/cursor_settings.py` backs the QML Settings dialog with the existing per-user `QSettings` keys. It filters compatible gesture choices, applies changes to `CursorController`, and refreshes labels when saved gestures change. Opening Settings disarms Live.
 
 ## Module responsibilities
 

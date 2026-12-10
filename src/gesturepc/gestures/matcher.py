@@ -29,6 +29,8 @@ class StaticMatcher:
         width: int,
         height: int,
         templates: Iterable[GestureTemplate],
+        *,
+        include_alternatives: bool = False,
     ) -> tuple[PoseMatch, ...]:
         candidates = tuple(templates)
         if candidates != self._cached_templates:
@@ -57,7 +59,10 @@ class StaticMatcher:
                 else:
                     scores.append(PoseMatch(gesture, comparison.score))
             if not scores:
-                results.append(max(rejected, key=lambda match: (match.score, -match.gesture.id)))
+                if include_alternatives:
+                    results.extend(sorted(rejected, key=lambda match: (-match.score, match.gesture.id)))
+                else:
+                    results.append(max(rejected, key=lambda match: (match.score, -match.gesture.id)))
                 continue
             scores.sort(key=lambda match: (-match.score, match.gesture.id))
             best = scores[0]
@@ -66,4 +71,14 @@ class StaticMatcher:
             elif len(scores) > 1 and best.score - scores[1].score < self._margin:
                 best = PoseMatch(best.gesture, best.score, "Ambiguous match")
             results.append(best)
+            if include_alternatives:
+                for alternative in scores[1:]:
+                    if alternative.score < self._cutoff:
+                        reason = "Below match threshold"
+                    elif best.rejection == "Ambiguous match" and best.score - alternative.score < self._margin:
+                        reason = "Ambiguous alternative"
+                    else:
+                        reason = "Lower similarity"
+                    results.append(PoseMatch(alternative.gesture, alternative.score, reason))
+                results.extend(rejected)
         return tuple(results)

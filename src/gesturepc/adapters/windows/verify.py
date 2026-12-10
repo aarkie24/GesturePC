@@ -14,9 +14,12 @@ def main() -> int:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=[kind.value for kind in ActionKind])
     parser.add_argument("--url", help="HTTP or HTTPS URL for open_chrome_url")
+    parser.add_argument("--app-id", help="Installed Windows app identifier for launch_app")
+    parser.add_argument("--executable", help="Full path to an .exe for launch_app")
     args = parser.parse_args()
     try:
-        requested = Action.from_fields(args.action, {"url": args.url} if args.url is not None else None)
+        parameters = {name: value for name, value in vars(args).items() if name != "action" and value is not None}
+        requested = Action.from_fields(args.action, parameters)
     except ValueError as error:
         parser.error(str(error))
     cancelled = Event()

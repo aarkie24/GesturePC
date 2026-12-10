@@ -1,4 +1,4 @@
-"""Translate the four workflow actions to Windows keyboard input."""
+"""Dispatch the workflow action catalog on Windows."""
 
 import ctypes
 from ctypes import wintypes
@@ -66,6 +66,11 @@ class WindowsActions:
             from gesturepc.adapters.windows.chrome import open_chrome_url
 
             open_chrome_url(action.url)
+            return
+        if action.kind is ActionKind.LAUNCH_APP:
+            from gesturepc.adapters.windows.installed_apps import launch_app
+
+            launch_app(action)
             return
         keys = SHORTCUTS[action.kind]
         if any(self._key_state(key) & 0x8000 for key in {*MODIFIERS, *keys}):

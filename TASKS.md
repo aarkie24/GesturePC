@@ -28,6 +28,7 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | GP-T15 | GP-T11, GP-T12 | **Complete.** Deliver Workflow Editor editing, explicit manual Run with Live off, and failure feedback. Verify those paths through the visible controls and prove that manual execution shares the same worker. |
 | GP-T16 | GP-T12, GP-T14, GP-T15 | **Implemented, awaiting owner Live check.** Deliver the Integrations UI and Live routing. On Windows, use one static gesture for the media example and verify app-specific versus base dispatch. Add the end-to-end regression for a bound gesture producing zero actions in safe testing. |
 | GP-T21 | GP-T15 | **Implemented, awaiting owner Chrome launch check.** Save an HTTP or HTTPS URL with a workflow step and launch it in Chrome. Verify explicit Run with Live off, gesture-triggered Run, and a rejected non-web URL. |
+| GP-T22 | GP-T15 | **Implemented, awaiting owner launch check.** Select a named app from Windows AppsFolder or choose an existing `.exe`. Verify that saved targets reopen correctly and work in manual and gesture-triggered workflows. |
 
 ## P2 — Cursor control
 
@@ -42,3 +43,14 @@ Items without a status are **Open**. Follow dependency order. Within each milest
 | --- | --- | --- |
 | GP-T19 | GP-T16, GP-T18 | **Implemented, awaiting owner bridge check.** Match exact hostnames, require a fresh snapshot for the current Chrome window, and fall back when site data is unavailable. Demonstrate an extension-to-app context message. |
 | GP-T20 | GP-T19 | **Implemented, awaiting owner v1 checklist.** Verify site → app → base priority, absence cases from GP-T19, and the same pose on two Chrome sites. Run the complete v1 regression and owner checklist. |
+
+## Desktop redesign
+
+| Task | Depends on | Scope and completion evidence |
+| --- | --- | --- |
+| GP-T23 | GP-T03, GP-T15 | **Implemented, awaiting owner review.** Build the approved QML Live Monitor and sidebar. Verify camera and landmark controls, runtime and workflow status, Integrations navigation, and the Settings footer. Review the redesigned screen with the physical camera. |
+| GP-T24 | GP-T06, GP-T23 implementation | **Implemented, awaiting owner webcam check.** Build the QML Gesture Studio. Verify the shared preview, one- and two-hand recording, save and rename, duplicate rejection, and cancellation of an interrupted hold. |
+| GP-T25 | GP-T15, GP-T23 implementation | **Complete.** Build the QML Workflow Studio with vertical action cards. Verify mouse drag and scrolling, button reorder, parameter editing, save and reopen, and manual failure behavior with fake actions. Keep Integrations in its own view. |
+| GP-T26 | GP-T16 implementation, GP-T23 implementation | **Complete.** Build the QML Integrations form. Verify single and pair selection, saved-workflow refresh, base, application and Chrome site binding creation, validation, and duplicate rejection. The physical Chrome setup remains in GP-T19. |
+| GP-T27 | GP-T07, GP-T23 implementation | **Implemented, awaiting owner webcam check.** Build QML Testing Studio. Verify tracking and matching latency, scored candidates and rejection reasons, the rolling graph with gaps on tracking loss, and zero desktop dispatch with a valid binding. |
+| GP-T28 | GP-T17 implementation, GP-T23 implementation | **Complete.** Style cursor Settings in QML and keep it in the sidebar footer. Verify compatible pose choices, smoothing in either state, automatic persistence, and disarming Live on opening. |

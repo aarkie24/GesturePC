@@ -24,6 +24,9 @@ gesturepc = "gesturepc.app:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+gesturepc = ["ui/qml/*.qml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "-ra"]

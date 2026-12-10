@@ -10,7 +10,7 @@ MEDIA = Action(ActionKind.MEDIA_PLAY_PAUSE)
 
 
 def test_action_catalog_validates_type_and_fields():
-    assert {kind.value for kind in ActionKind} == {"minimize_all", "snap_left", "snap_right", "media_play_pause", "open_chrome_url"}
+    assert {kind.value for kind in ActionKind} == {"minimize_all", "snap_left", "snap_right", "media_play_pause", "open_chrome_url", "launch_app"}
     assert Action.from_fields("snap_left", {}) == LEFT
     with pytest.raises(ValueError):
         Action.from_fields("unknown")

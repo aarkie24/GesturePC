@@ -1,8 +1,11 @@
 """Native desktop entry point for GesturePC."""
 
+from concurrent.futures import Future
 from contextlib import ExitStack
+import ntpath
 from pathlib import Path
 import sqlite3
+import sys
 
 from PySide6.QtCore import QSettings, QStandardPaths, QTimer
 from PySide6.QtGui import QCloseEvent
@@ -14,20 +17,22 @@ from gesturepc.adapters.windows.foreground import ForegroundApplication
 from gesturepc.adapters.windows.hotkey import GlobalStopHotkey
 from gesturepc.adapters.windows.pointer import WindowsPointer
 from gesturepc.camera.backends import create_pipeline
+from gesturepc.camera.pipeline import PreviewFrame
 from gesturepc.gestures.matcher import StaticMatcher
-from gesturepc.gestures.features import PoseMode
 from gesturepc.storage.gestures import GestureStore
-from gesturepc.storage.integrations import IntegrationStore
+from gesturepc.storage.integrations import IntegrationStore, app_identity, is_chrome
 from gesturepc.storage.workflows import WorkflowStore
 from gesturepc.runtime.controller import RuntimeController
-from gesturepc.runtime.cursor import CursorController, CursorSettings
+from gesturepc.runtime.cursor import CursorController
 from gesturepc.runtime.live import LiveRouter
+from gesturepc.ui.cursor_settings import CursorPreferences
 from gesturepc.ui.gesture_manager import GestureManager
 from gesturepc.ui.gesture_test import GestureTest
 from gesturepc.ui.integration_editor import IntegrationEditor
 from gesturepc.ui.monitor import LiveMonitor
+from gesturepc.ui.shell import DesktopWindow
 from gesturepc.ui.workflow_editor import WorkflowEditor
-from gesturepc.workflows.runner import RunStatus, WorkflowRunner
+from gesturepc.workflows.runner import RunResult, RunStatus, WorkflowRunner
 
 
 STYLE = """
@@ -97,24 +102,36 @@ def run_desktop(model_path: Path, camera_index: int) -> int:
         try:
             stack.enter_context(GlobalStopHotkey(runtime.emergency_stop, runtime.set_stop_available))
         except RuntimeError as error:
-            editor.status.setText(str(error))
-        window = DesktopTabs(monitor, gestures, gesture_test, editor, runtime, binding_editor)
+            editor.report(str(error), "warning")
+        tabs = DesktopTabs(monitor, gestures, gesture_test, editor, runtime, binding_editor)
         cursor = CursorController(WindowsPointer(), runtime.pointer_action)
         browser = ChromeSiteSnapshot(chrome_state_dir() / "active-site.json", foreground_window())
         router = LiveRouter(runtime, integrations, workflows, matcher, ForegroundApplication(), cursor=cursor, chrome_site=browser)
-        _connect_live(window, gestures, store, runtime, router)
-        _connect_cursor_controls(monitor, gestures, store, cursor)
+        _connect_live(tabs, gestures, store, runtime, router, editor)
+        def disarm_for_settings() -> None:
+            if runtime.armed:
+                runtime.emergency_stop()
+
+        cursor_preferences = CursorPreferences(store, cursor, QSettings("GesturePC", "GesturePC"))
+        gestures.templates_changed.connect(cursor_preferences.reload)
+        window = DesktopWindow(tabs, disarm_for_settings, cursor_preferences)
         window.setWindowTitle("GesturePC")
-        window.resize(900, 570)
+        available = app.primaryScreen().availableGeometry()
+        window.resize(min(1160, available.width()), min(740, available.height()))
         window.show()
         return app.exec()
 
 
-def _connect_live(window: DesktopTabs, gestures: GestureManager, store: GestureStore, runtime: RuntimeController, router: LiveRouter) -> None:
+def _connect_live(
+    window: DesktopTabs, gestures: GestureManager, store: GestureStore, runtime: RuntimeController,
+    router: LiveRouter, editor: WorkflowEditor,
+) -> None:
     monitor = window.monitor
+    state = monitor.presentation
     templates = store.list_all()
-    future = None
+    future: Future[RunResult] | None = None
     feedback = ""
+    last_gesture: int | None = None
 
     def reload_templates() -> None:
         nonlocal templates
@@ -134,107 +151,87 @@ def _connect_live(window: DesktopTabs, gestures: GestureManager, store: GestureS
                 feedback = str(error)
         refresh()
 
-    def observe(preview) -> None:
-        nonlocal future, feedback
+    def observe(preview: PreviewFrame) -> None:
+        nonlocal feedback, last_gesture
         if window.currentWidget() is not monitor:
             router.reset()
             return
         try:
-            admitted = router.process(preview, templates)
+            matches = router.recognize(preview, templates)
+            accepted = max((match for match in matches if match.rejection is None), key=lambda match: match.score, default=None)
+            if accepted is None:
+                near = max(matches, key=lambda match: match.score, default=None)
+                state.update(gesture="No gesture", gestureDetail=(near.rejection or "") if near else "",
+                             recognitionTone="warning" if near else "neutral")
+                last_gesture = None
+            else:
+                pose = accepted.gesture
+                state.update(gesture=pose.name, gestureDetail=f"{accepted.score:.0%} similarity · {pose.mode.value}", recognitionTone="match")
+                if pose.id != last_gesture:
+                    state.log("Recognition", f"{pose.name} detected", "recognition")
+                    last_gesture = pose.id
+            admitted = router.process(preview, templates, matches=matches)
         except (KeyError, RuntimeError, ValueError, sqlite3.Error) as error:
             runtime.emergency_stop()
             router.reset()
             feedback = f"Live stopped: {error}"
             return
         if admitted is not None:
-            future = admitted
-            feedback = "Workflow running"
+            track_run(router.last_workflow_name, admitted)
 
-    def refresh() -> None:
-        nonlocal future, feedback
-        router.tick()
+    def finish_run() -> None:
+        nonlocal future
         if future is not None and future.done():
             result = future.result()
-            feedback = {
-                RunStatus.SUCCEEDED: "Workflow completed", RunStatus.CANCELLED: "Workflow cancelled",
-                RunStatus.FAILED: "Workflow failed",
+            detail, tone = {
+                RunStatus.SUCCEEDED: ("Completed", "success"), RunStatus.CANCELLED: ("Cancelled", "neutral"),
+                RunStatus.FAILED: ("Failed", "error"),
             }[result.status]
+            state.update(workflowDetail=detail, workflowTone=tone)
+            state.log("Workflow", f"{state.state['workflow']} {detail.lower()}", tone)
             future = None
-        state = "Live on" if runtime.armed else "Live off"
-        if not runtime.stop_available and not feedback:
-            state += " · stop hotkey unavailable"
-        monitor.automation_status.setText(f"{state}\n{feedback}" if feedback else state)
-        monitor.live_button.setText("Disable Live" if runtime.armed else "Enable Live")
+
+    def track_run(name: str, admitted: Future[RunResult]) -> None:
+        nonlocal future
+        finish_run()
+        future = admitted
+        state.update(workflow=name, workflowDetail="Running", workflowTone="neutral")
+        state.log("Workflow", f"{name} started")
+
+    def refresh() -> None:
+        router.tick()
+        finish_run()
+        armed = runtime.armed
+        if state.state["live"] != armed:
+            state.log("Runtime", "Live automation enabled" if armed else "Live automation stopped")
+        state.update(live=armed, liveAvailable=runtime.stop_available,
+                     feedback=feedback or ("Emergency stop hotkey unavailable" if not runtime.stop_available else ""))
+        if window.currentWidget() is monitor:
+            executable, site = router.foreground_context()
+            if executable:
+                own_app = app_identity(executable) == app_identity(sys.executable)
+                application = "GesturePC" if own_app else "Google Chrome" if is_chrome(executable) else ntpath.splitext(ntpath.basename(executable))[0]
+                state.update(application=application, contextDetail=site or ntpath.basename(executable))
+            else:
+                state.update(application="No active application", contextDetail="")
         if router.cursor is not None:
-            monitor.cursor_toggle.setEnabled(not runtime.armed)
-            monitor.cursor_click.setEnabled(not runtime.armed)
-            monitor.cursor_smoothing.setEnabled(not runtime.armed)
             cursor_status = "Cursor waiting for hand" if router.cursor.paused else "Cursor on" if router.cursor.active else "Cursor off"
-            monitor.cursor_status.setText(cursor_status)
+            state.update(cursor=cursor_status)
 
     def camera_changed(active: bool) -> None:
-        if not active and runtime.armed:
-            runtime.emergency_stop()
-            router.reset()
+        nonlocal last_gesture
+        if not active:
+            last_gesture = None
+            if runtime.armed:
+                runtime.emergency_stop()
+                router.reset()
 
-    monitor.live_button.clicked.connect(toggle)
-    monitor.live_button.show()
+    state.live_requested.connect(toggle)
     monitor.preview_received.connect(observe)
     monitor.camera_activity_changed.connect(camera_changed)
     gestures.templates_changed.connect(reload_templates)
+    editor.run_started.connect(track_run)
     timer = QTimer(window, interval=150)
     timer.timeout.connect(refresh)
     timer.start()
     refresh()
-
-
-def _connect_cursor_controls(monitor: LiveMonitor, gestures: GestureManager, store: GestureStore, cursor: CursorController) -> None:
-    preferences = QSettings("GesturePC", "GesturePC")
-    toggle, click = monitor.cursor_toggle, monitor.cursor_click
-    monitor.cursor_smoothing.setChecked(preferences.value("cursor/smooth", True, type=bool))
-
-    def populate_click(selected: int) -> None:
-        click.blockSignals(True)
-        click.clear()
-        click.addItem("No click pose", 0)
-        toggle_id = toggle.currentData()
-        templates = store.list_all()
-        source = next((gesture for gesture in templates if gesture.id == toggle_id), None)
-        if source is not None:
-            for gesture in templates:
-                if gesture.mode is source.mode and gesture.id != source.id:
-                    click.addItem(gesture.name, gesture.id)
-        click.setCurrentIndex(max(0, click.findData(selected)))
-        click.blockSignals(False)
-
-    def apply() -> None:
-        toggle_id, click_id = toggle.currentData(), click.currentData()
-        preferences.setValue("cursor/toggle", toggle_id)
-        preferences.setValue("cursor/click", click_id)
-        preferences.setValue("cursor/smooth", monitor.cursor_smoothing.isChecked())
-        gesture = store.get(toggle_id) if toggle_id else None
-        cursor.configure(CursorSettings(toggle_id, click_id or None, gesture.mode, monitor.cursor_smoothing.isChecked()) if gesture else None)
-
-    def reload() -> None:
-        previous = preferences.value("cursor/toggle", 0, type=int)
-        toggle.blockSignals(True)
-        toggle.clear()
-        toggle.addItem("No toggle pose", 0)
-        for gesture in store.list_all():
-            if gesture.mode is not PoseMode.BOTH:
-                toggle.addItem(f"{gesture.name} · {gesture.mode.value}", gesture.id)
-        toggle.setCurrentIndex(max(0, toggle.findData(previous)))
-        toggle.blockSignals(False)
-        populate_click(preferences.value("cursor/click", 0, type=int))
-        apply()
-
-    def changed() -> None:
-        populate_click(click.currentData() or 0)
-        apply()
-
-    toggle.currentIndexChanged.connect(changed)
-    click.currentIndexChanged.connect(apply)
-    monitor.cursor_smoothing.toggled.connect(apply)
-    gestures.templates_changed.connect(reload)
-    monitor.cursor_controls.show()
-    reload()

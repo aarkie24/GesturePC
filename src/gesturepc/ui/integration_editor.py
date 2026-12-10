@@ -1,116 +1,114 @@
-"""Create gesture bindings with optional application context."""
+"""Connect the QML Integrations tab to saved gestures, context, and workflows."""
 
 import ntpath
+from pathlib import Path
 import sqlite3
 
-from PySide6.QtCore import Slot
-from PySide6.QtWidgets import QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Property, QUrl, Signal, Slot
+from PySide6.QtGui import QColor
+from PySide6.QtQuickWidgets import QQuickWidget
+from PySide6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
 from gesturepc.gestures.features import PoseMode
 from gesturepc.storage.gestures import GestureStore
 from gesturepc.storage.integrations import IntegrationStore
 from gesturepc.storage.workflows import WorkflowStore
+from gesturepc.workflows.actions import validate_executable
 
 
 class IntegrationEditor(QWidget):
+    choices_changed = Signal()
+    bindings_changed = Signal()
+    status_changed = Signal()
+
     def __init__(self, integrations: IntegrationStore, gestures: GestureStore, workflows: WorkflowStore) -> None:
         super().__init__()
         self._integrations, self._gestures, self._workflows = integrations, gestures, workflows
-        self.trigger = QComboBox()
-        self.partner = QComboBox()
-        self.workflow = QComboBox()
-        self.application = QLineEdit()
-        self.application.setPlaceholderText("Leave blank for a base binding")
-        self.site = QLineEdit()
-        self.site.setPlaceholderText("example.com")
-        self.saved = QListWidget()
-        self.saved.setAccessibleName("Saved integrations")
-        self.status = QLabel()
-        self.status.setWordWrap(True)
-        self.save = QPushButton("Save Integration")
-        browse = QPushButton("Browse…")
-        browse.clicked.connect(self._browse)
-        self.save.clicked.connect(self._save)
-        self.trigger.currentIndexChanged.connect(self._reload_partners)
-
-        context = QHBoxLayout()
-        context.addWidget(self.application, 1)
-        context.addWidget(browse)
-        details = QFormLayout()
-        details.addRow("Gesture", self.trigger)
-        details.addRow("Second hand (optional)", self.partner)
-        details.addRow("Workflow", self.workflow)
-        details.addRow("Application (optional)", context)
-        details.addRow("Chrome site (optional)", self.site)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 18, 18, 18)
-        layout.addLayout(details)
-        layout.addWidget(self.save)
-        layout.addWidget(self.status)
-        layout.addWidget(QLabel("Saved integrations"))
-        layout.addWidget(self.saved, 1)
+        self._choices: dict[str, list[dict]] = {}
+        self._bindings: list[dict] = []
+        self._status = {"message": "", "tone": "neutral"}
         self.reload()
+
+        self.quick = QQuickWidget(self)
+        self.quick.setClearColor(QColor("#101114"))
+        self.quick.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+        self.quick.rootContext().setContextProperty("integrationStudio", self)
+        self.quick.setSource(QUrl.fromLocalFile(str(Path(__file__).with_name("qml") / "Integrations.qml")))
+        if self.quick.status() == QQuickWidget.Status.Error:
+            raise RuntimeError("Unable to load Integrations: " + "; ".join(error.toString() for error in self.quick.errors()))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.quick)
+
+    @Property("QVariantMap", notify=choices_changed)
+    def choices(self) -> dict[str, list[dict]]:
+        return self._choices
+
+    @Property("QVariantList", notify=bindings_changed)
+    def bindings(self) -> list[dict]:
+        return self._bindings
+
+    @Property("QVariantMap", notify=status_changed)
+    def status(self) -> dict:
+        return self._status
 
     @Slot()
     def reload(self) -> None:
-        old_gesture, old_workflow = self.trigger.currentData(), self.workflow.currentData()
-        self._poses = {gesture.id: gesture for gesture in self._gestures.list_all()}
-        workflows = {workflow.id: workflow.name for workflow in self._workflows.list_all()}
-        self.trigger.blockSignals(True)
+        poses = self._gestures.list_all()
+        workflows = self._workflows.list_all()
+        by_id = {pose.id: pose for pose in poses}
+        workflow_names = {workflow.id: workflow.name for workflow in workflows}
+        self._choices = {
+            "single": [{"key": pose.id, "label": f"{pose.name} · {pose.mode.value}"} for pose in poses],
+            "left": [{"key": pose.id, "label": pose.name} for pose in poses if pose.mode is PoseMode.LEFT],
+            "right": [{"key": pose.id, "label": pose.name} for pose in poses if pose.mode is PoseMode.RIGHT],
+            "workflows": [{"key": workflow.id, "label": workflow.name} for workflow in workflows],
+        }
+        self._bindings = [
+            {
+                "key": binding.id,
+                "trigger": " + ".join(
+                    pose.name for pose in sorted((by_id[key] for key in binding.trigger), key=lambda pose: pose.mode.value)
+                ),
+                "workflow": workflow_names[binding.workflow_id],
+                "context": binding.site or (ntpath.basename(binding.app) if binding.app else "No context"),
+                "detail": binding.site or binding.app or "",
+                "glyph": "globe" if binding.site else "window" if binding.app else "",
+            }
+            for binding in self._integrations.list_all()
+        ]
+        self.choices_changed.emit()
+        self.bindings_changed.emit()
+
+    def _report(self, message: str, tone: str = "neutral") -> None:
+        self._status = {"message": message, "tone": tone}
+        self.status_changed.emit()
+
+    @Slot()
+    def clearStatus(self) -> None:
+        if self._status["message"]:
+            self._report("")
+
+    @Slot(str, result=str)
+    def browseApplication(self, current_path: str) -> str:
+        path, _ = QFileDialog.getOpenFileName(self, "Select application", current_path, "Windows applications (*.exe)")
+        return path or current_path
+
+    @Slot(int, int, int, str, str)
+    def saveBinding(self, first: int, second: int, workflow: int, context: str, value: str) -> None:
         try:
-            self.trigger.clear()
-            for pose in self._poses.values():
-                self.trigger.addItem(f"{pose.name} · {pose.mode.value}", pose.id)
-            index = self.trigger.findData(old_gesture)
-            if index >= 0:
-                self.trigger.setCurrentIndex(index)
-        finally:
-            self.trigger.blockSignals(False)
-        self._reload_partners()
-        self.workflow.clear()
-        for key, name in workflows.items():
-            self.workflow.addItem(name, key)
-        index = self.workflow.findData(old_workflow)
-        if index >= 0:
-            self.workflow.setCurrentIndex(index)
-        self.save.setEnabled(bool(self._poses and workflows))
-        self.saved.clear()
-        for integration in self._integrations.list_all():
-            names = " + ".join(self._poses[key].name for key in integration.trigger)
-            context = integration.site or (ntpath.basename(integration.app) if integration.app else "Base binding")
-            self.saved.addItem(f"{names} → {workflows[integration.workflow_id]} · {context}")
-
-    @Slot()
-    def _reload_partners(self) -> None:
-        self.partner.clear()
-        self.partner.addItem("No second pose", None)
-        selected = self._poses.get(self.trigger.currentData())
-        if selected is not None and selected.mode is not PoseMode.BOTH:
-            other = PoseMode.RIGHT if selected.mode is PoseMode.LEFT else PoseMode.LEFT
-            for pose in self._poses.values():
-                if pose.mode is other:
-                    self.partner.addItem(pose.name, pose.id)
-        self.partner.setEnabled(self.partner.count() > 1)
-
-    @Slot()
-    def _browse(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Select application", self.application.text(), "Windows applications (*.exe)")
-        if path:
-            self.application.setText(path)
-
-    @Slot()
-    def _save(self) -> None:
-        first, second, workflow = self.trigger.currentData(), self.partner.currentData(), self.workflow.currentData()
-        if first is None or workflow is None:
-            return
-        executable = self.application.text().strip()
-        if executable and (not ntpath.isabs(executable) or not executable.lower().endswith(".exe")):
-            self.status.setText("Choose a full path to a Windows application, or leave the context blank.")
-            return
-        try:
-            self._integrations.create((first, second) if second is not None else (first,), workflow, executable or None, hostname=self.site.text() or None)
+            application, hostname = None, None
+            if context == "app":
+                application = validate_executable(value)
+            elif context == "site":
+                hostname = value.strip()
+                if not hostname:
+                    raise ValueError("Enter a Chrome hostname such as example.com.")
+            elif context != "base":
+                raise ValueError("Choose no context, a Windows app, or a Chrome site.")
+            self._integrations.create((first, second) if second else (first,), workflow, application, hostname=hostname)
         except (ValueError, sqlite3.Error) as error:
-            self.status.setText(str(error))
+            self._report(str(error), "error")
             return
         self.reload()
-        self.status.setText("Integration saved.")
+        self._report("Integration saved.", "success")

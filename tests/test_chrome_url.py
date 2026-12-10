@@ -34,15 +34,13 @@ def test_editor_stores_distinct_urls_and_dispatches_saved_url(tmp_path):
         runtime = RuntimeController(runner)
         runtime.set_stop_available(True)
         editor = WorkflowEditor(store, runtime)
-        editor.action_choice.setCurrentIndex(editor.action_choice.findData(ActionKind.OPEN_CHROME_URL.value))
-        editor.name.setText("Open first site")
-        editor.url.setText("https://example.com/one")
-        editor._add_selected()
-        editor.save.click()
+        editor.setName("Open first site")
+        assert editor.putStep(-1, ActionKind.OPEN_CHROME_URL.value, "https://example.com/one", "", "") == ""
+        editor.saveWorkflow()
         first = store.list_all()[0]
         second = store.create("Second site", (Action(ActionKind.OPEN_CHROME_URL, "https://example.com/two"),))
         assert first.actions != second.actions
-        editor.run.click()
+        editor.runSaved()
         assert editor._future.result(timeout=2).status == RunStatus.SUCCEEDED
         assert calls == [Action(ActionKind.OPEN_CHROME_URL, "https://example.com/one")]
         editor.close()

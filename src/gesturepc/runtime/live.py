@@ -6,7 +6,7 @@ from time import monotonic_ns
 
 from gesturepc.camera.pipeline import PreviewFrame
 from gesturepc.gestures.arbitration import choose_trigger
-from gesturepc.gestures.matcher import StaticMatcher
+from gesturepc.gestures.matcher import PoseMatch, StaticMatcher
 from gesturepc.gestures.registration import GestureTemplate
 from gesturepc.gestures.trigger import HoldTrigger, TriggerKey
 from gesturepc.runtime.controller import RuntimeController
@@ -29,6 +29,7 @@ class LiveRouter:
         self._matcher, self._foreground, self._clock_ns = matcher, foreground, clock_ns
         self.cursor, self._chrome_site = cursor, chrome_site
         self._hold = HoldTrigger(clock_ns=clock_ns)
+        self.last_workflow_name = ""
         self.reset()
 
     def reset(self) -> None:
@@ -45,7 +46,21 @@ class LiveRouter:
         elif self.cursor is not None and self._last_sample is not None and self._clock_ns() - self._last_sample > MAX_FRAME_GAP_NS:
             self.cursor.pause()
 
-    def process(self, preview: PreviewFrame, templates: tuple[GestureTemplate, ...]) -> Future[RunResult] | None:
+    def recognize(self, preview: PreviewFrame, templates: tuple[GestureTemplate, ...]) -> tuple[PoseMatch, ...]:
+        image = preview.captured.bgr
+        if image is None:
+            return ()
+        height, width = image.shape[:2]
+        return self._matcher.recognize(preview.hands, width, height, templates)
+
+    def foreground_context(self) -> tuple[str | None, str | None]:
+        app = self._foreground()
+        site = self._chrome_site() if self._chrome_site is not None and is_chrome(app) else None
+        return app, site
+
+    def process(
+        self, preview: PreviewFrame, templates: tuple[GestureTemplate, ...], *, matches: tuple[PoseMatch, ...] | None = None,
+    ) -> Future[RunResult] | None:
         image = preview.captured.bgr
         stamp = preview.captured.timestamp_ns
         if not self._runtime.armed:
@@ -62,8 +77,7 @@ class LiveRouter:
             if self.cursor is not None:
                 self.cursor.pause()
         self._last_sample = stamp
-        height, width = image.shape[:2]
-        matches = self._matcher.recognize(preview.hands, width, height, templates)
+        matches = self.recognize(preview, templates) if matches is None else matches
         if self.cursor is not None:
             matches = self.cursor.update(preview.hands, matches)
         if self._runtime.busy or self._needs_release:
@@ -74,8 +88,7 @@ class LiveRouter:
             self._hold.reset()
             return None
 
-        app = self._foreground()
-        site = self._chrome_site() if self._chrome_site is not None and is_chrome(app) else None
+        app, site = self.foreground_context()
         context = app, site
         if context != self._context:
             self._hold.reset()
@@ -91,4 +104,8 @@ class LiveRouter:
         if binding is None:
             return None
         self._needs_release = True
-        return self._runtime.run_live(self._workflows.get(binding.workflow_id))
+        workflow = self._workflows.get(binding.workflow_id)
+        run = self._runtime.run_live(workflow)
+        if run is not None:
+            self.last_workflow_name = workflow.name
+        return run
