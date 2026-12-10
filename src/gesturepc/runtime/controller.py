@@ -19,6 +19,11 @@ class RuntimeController:
         with self._lock:
             return self._armed
 
+    @property
+    def stop_available(self) -> bool:
+        with self._lock:
+            return self._stop_available
+
     def set_stop_available(self, available: bool) -> None:
         with self._lock:
             self._stop_available = available

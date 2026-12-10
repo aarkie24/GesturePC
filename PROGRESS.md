@@ -28,7 +28,7 @@ Earlier prototype defaults such as dynamic swipes and dragging, and examples suc
 
 ## Next step
 
-GP-T15 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
+GP-T16 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 
 ## Development evidence
 
@@ -46,3 +46,4 @@ GP-T15 is next. Continue with the dependency order in [TASKS.md](TASKS.md).
 - **GP-T12 complete.** The owner reported that the Windows action and emergency-stop check passed. Six focused regressions and all 25 tests passed, covering key sequences, input structure size, and recovery from a partial send.
 - **GP-T13 complete.** SQLite enforces unique gesture/context bindings and unordered left/right pairs. Foreground context uses the normalized executable path. Exact app matches precede base bindings. Three focused tests verified persistence, precedence and Win32 handle cleanup. Full suite: 44 passed.
 - **GP-T14 complete.** Binding-aware arbitration gives a joined pose its own hold and suppresses unbound independent pairs. A simultaneous match for both a two-hand template and an independent pair is treated as ambiguous. The real-store/fake-clock verification passed. Full suite: 45 passed.
+- **GP-T15 complete.** Workflow Editor supports ordered steps, edits, and explicit runs while Live is off. Entering Gesture Testing cancels remaining workflow steps and disarms Live. The offscreen editor test verified ordering, worker dispatch, and failure feedback. Full suite: 46 passed.
