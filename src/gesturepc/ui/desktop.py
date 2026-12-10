@@ -2,9 +2,13 @@
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QStandardPaths
+from PySide6.QtGui import QCloseEvent
+from PySide6.QtWidgets import QApplication, QTabWidget
 
 from gesturepc.camera.backends import create_pipeline
+from gesturepc.storage.gestures import GestureStore
+from gesturepc.ui.gesture_manager import GestureManager
 from gesturepc.ui.monitor import LiveMonitor
 
 
@@ -20,12 +24,30 @@ QPushButton:focus { border: 2px solid #adc8ff; }
 """
 
 
+class DesktopTabs(QTabWidget):
+    def __init__(self, monitor: LiveMonitor, gestures: GestureManager) -> None:
+        super().__init__()
+        self.monitor = monitor
+        self.addTab(monitor, "Live Monitor")
+        self.addTab(gestures, "Gesture Management")
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if self.monitor.stop_camera():
+            event.accept()
+        else:
+            event.ignore()
+
+
 def run_desktop(model_path: Path, camera_index: int) -> int:
     app = QApplication([])
     app.setApplicationName("GesturePC")
     app.setStyleSheet(STYLE)
     monitor = LiveMonitor(lambda: create_pipeline(model_path, camera_index))
-    monitor.setWindowTitle("GesturePC")
-    monitor.resize(900, 570)
-    monitor.show()
+    data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+    data_dir.mkdir(parents=True, exist_ok=True)
+    gestures = GestureManager(monitor, GestureStore(data_dir / "gesturepc.sqlite"))
+    window = DesktopTabs(monitor, gestures)
+    window.setWindowTitle("GesturePC")
+    window.resize(900, 570)
+    window.show()
     return app.exec()

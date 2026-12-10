@@ -58,6 +58,7 @@ class CameraPreview(QWidget):
 
 class LiveMonitor(QWidget):
     preview_received = Signal(object)
+    camera_activity_changed = Signal(bool)
 
     def __init__(self, make_pipeline: Callable[[], CameraPipeline]) -> None:
         super().__init__()
@@ -119,6 +120,7 @@ class LiveMonitor(QWidget):
         self.camera_button.setText("Stop Camera")
         self._set_status("Starting camera…")
         self._timer.start()
+        self.camera_activity_changed.emit(True)
 
     def stop_camera(self) -> bool:
         self._timer.stop()
@@ -131,6 +133,7 @@ class LiveMonitor(QWidget):
         self._pipeline = None
         self.camera_button.setText("Start Camera")
         self._set_status("Camera off")
+        self.camera_activity_changed.emit(False)
         return True
 
     @Slot()
