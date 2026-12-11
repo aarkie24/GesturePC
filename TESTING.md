@@ -92,6 +92,19 @@ Run the extension regression with `node --test chrome-extension/background.test.
 2. Create a second workflow with **EXE file**. Browse to the game's or launcher’s `.exe`, add the step, save, and run. If the game normally starts from a client, select the registered game entry when available or the launcher's executable.
 3. Restart GesturePC and rerun the saved workflow to verify that its target persists. Bind one of these workflows to a gesture and verify the same action in Live mode. A moved or removed executable should produce **Workflow failed** and stop the remaining steps.
 
+## Standalone Windows build
+
+From a Windows x64 checkout with the [development environment and model](README.md#quick-start) in place, run these PowerShell commands.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
+.\packaging\windows\build.ps1
+```
+
+The build checks the model, creates `dist\GesturePC.exe`, runs its `--self-test` from the temporary directory, and prints the SHA-256 digest. The check loads the bundled tracker on a blank frame and opens the five workspace views and Settings offscreen with temporary data.
+
+Before publishing, copy only the EXE to a Windows 11 x64 machine without Python. Double-click it, verify Live starts off, and check camera tracking, registration, and a saved workflow. Chrome URL actions require Chrome. The optional Chrome site extension and native host still use the separate setup above.
+
 ## Completion requirements
 
 Run the focused tests and full available regression suite after the final remediation. Review the diff and match every acceptance criterion to evidence. Capture manual pass, fail, or pending status for applicable owner checks. A required failed, skipped, or unrun check keeps the affected task open. Record exact commands, outcomes, and follow-ups in [PROGRESS.md](PROGRESS.md), then follow the checkpoint procedure in [AGENTS.md](AGENTS.md).
