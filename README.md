@@ -8,7 +8,26 @@ Control your Windows desktop with hand poses you record yourself. The same pose 
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-087F8C?style=flat-square&logo=mediapipe&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-315C80?style=flat-square&logo=sqlite&logoColor=white)
 
-[Quick start](#quick-start) · [Try a gesture](#try-a-gesture) · [How it works](#how-it-works) · [Cursor control](#cursor-control) · [Project status](#project-status)
+[Screenshots](#screenshots) · [Quick start](#quick-start) · [Try a gesture](#try-a-gesture) · [How it works](#how-it-works) · [Cursor control](#cursor-control) · [Project status](#project-status)
+
+## Screenshots
+
+**Live Monitor** shows the recognized pose, active app or site, and most recent workflow. These screenshots use sample gestures and simulated camera input. Select any image to view it full size.
+
+[![Live Monitor recognizing an open palm and showing a completed media workflow](docs/screenshots/live-monitor.png)](docs/screenshots/live-monitor.png)
+
+| Gesture Studio | Workflow Studio |
+| :--- | :--- |
+| [![Saved hand poses and three-hold registration](docs/screenshots/gesture-studio.png)](docs/screenshots/gesture-studio.png) | [![Study session workflow with three ordered action cards](docs/screenshots/workflow-studio.png)](docs/screenshots/workflow-studio.png) |
+| **Integrations** | **Testing Studio** |
+| [![A peace sign linked to an Open YouTube workflow](docs/screenshots/integrations.png)](docs/screenshots/integrations.png) | [![Gesture candidates and a live similarity graph with workflows disabled](docs/screenshots/testing-studio.png)](docs/screenshots/testing-studio.png) |
+
+<details>
+<summary><strong>Settings</strong> — cursor gestures and smoothing</summary>
+
+[![Cursor settings with Point to toggle, Fist to click, and smoothing enabled](docs/screenshots/settings.png)](docs/screenshots/settings.png)
+
+</details>
 
 ## Quick start
 
