@@ -8,6 +8,10 @@ Control your Windows desktop with hand poses you record yourself. The same pose 
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-087F8C?style=flat-square&logo=mediapipe&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-315C80?style=flat-square&logo=sqlite&logoColor=white)
 
+[![Download GesturePC.exe for Windows 11 x64](https://img.shields.io/badge/Download_GesturePC.exe-Windows_11_x64-6549CB?style=for-the-badge)](https://github.com/aarkie24/GesturePC/releases/latest/download/GesturePC.exe)
+
+Double-click **GesturePC.exe** to start. Python, the tracking model, and all required libraries are included. [Release notes](https://github.com/aarkie24/GesturePC/releases/latest)
+
 [Screenshots](#screenshots) · [Quick start](#quick-start) · [Try a gesture](#try-a-gesture) · [How it works](#how-it-works) · [Cursor control](#cursor-control) · [Project status](#project-status)
 
 ## Screenshots
@@ -30,6 +34,10 @@ Control your Windows desktop with hand poses you record yourself. The same pose 
 </details>
 
 ## Quick start
+
+For the standalone app, [download GesturePC.exe](https://github.com/aarkie24/GesturePC/releases/latest/download/GesturePC.exe), launch it, and [try your first gesture](#try-a-gesture).
+
+### Run from source
 
 You'll need Windows 11, a webcam, Git, and 64-bit Python 3.11. In PowerShell, clone the repository and install GesturePC into a virtual environment. If you already have the project, start at the repository root and skip the first two commands.
 
